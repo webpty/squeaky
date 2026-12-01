@@ -3,27 +3,23 @@
 An iPhone app for David and his family (David's and Amanda's phones). It reads
 an SD card through a USB-C reader, matches the photos to David's watch tracks,
 writes the location into copies, adds them to the phone's Photos library and
-sends them to his NAS (or bufr.cc away from home). Shared with family members
-now and meant to be shared with others later, never sold: it works the same
-for everyone, with no code for one person (David, 27 November 2026); who
-someone is comes from settings only. The full brief is `squeaky-app-brief.md`, given on 16 October 2026,
-for what was then a Mac app.
+sends them through the server (bufr.cc), which the NAS fetches from. Shared
+with family members now and meant to be shared with others later, never sold:
+it works the same for everyone, with no code for one person (David, 27
+November 2026); who someone is comes from settings only.
 
-- David's instructions override the brief wherever they clash (16 October
-  2026). Follow them and record them here; the brief is only the start.
+- Follow David's instructions and record them here (16 October 2026).
 - The Mac app is dropped (0.34.13, David, 25 November 2026: "let's drop the
   mac app entirely"; the photos reach the computer through Photos or the
-  server). Its code, ExifTool, the Mac build, its installer and the iCloud sync
-  between Macs are removed; only the commit history has them. Its files on
-  David's Mac went to the Bin. Squeaky is the iPhone app alone: every feature
-  is the phone's, and nothing is to be built for the Mac again unless he asks.
+  server). Squeaky is the iPhone app alone: every feature is the phone's, and
+  nothing is to be built for the Mac again unless he asks.
 
 ## Stack
 
 - SwiftUI for iPhone, built with Xcode (`Phone/Squeaky.xcodeproj`, scheme
   `SqueakyPhone`) from the Swift package's `SqueakyCore` and `SqueakyUI`.
   Not his usual React, HeroUI Pro and Cloudflare stack: the job needs SD
-  cards, the Photos library and the NAS.
+  cards and the Photos library.
 - Signed with David's free Apple ID, installed over the cable with
   `Phone/install_phone.sh`.
 - Third-party code: Garmin's Connect IQ companion kit only.
@@ -35,9 +31,8 @@ for what was then a Mac app.
 - There is exactly one Strava connection, and it belongs to a separate track
   service on Cloudflare (its own repo, `~/Sites/tracks`, at https://geotrac.cc,
   decided 16 October 2026). This app and antarctique.xyz both read tracks from it.
-- The brief's Strava Client ID and Secret settings are replaced by the
-  service's address and key. Connect and Disconnect stay in Settings and work
-  through the service.
+- Settings holds the service's address and key. Strava is connected on the
+  track service itself, never from the app.
 - Never change antarctique.xyz from this project. At most write a report for
   its own session. Changeover order: antarctique.xyz stops its own Strava sync
   before the service connects.
@@ -54,57 +49,36 @@ for what was then a Mac app.
 ## Tracks (stage 3, 16 October 2026)
 
 - The track service is `~/Sites/tracks` (its own CLAUDE.md). Settings holds its
-  address (UserDefaults) and key (login keychain, account
-  `track-service-key`, service `squeaky` since 0.34.22).
-- The key's role decides: an owner key connects Strava, syncs and uploads;
-  a reading key reads, and its Mac's imports stay on that Mac.
+  address (UserDefaults) and key (keychain, account `track-service-key`,
+  service `squeaky` since 0.34.22).
+- The key's role decides: an owner key syncs and uploads; a reading key
+  reads, and its imports stay on that phone.
 - `TrackLibrary` keeps every track and its points in
-  `~/Library/Application Support/Squeaky/Tracks` (`index.json`,
+  `Application Support/Squeaky/Tracks` (`index.json`,
   `points/<id>.json`). Files are replaced whole, never removed. An uploaded
   import stays in the index as `uploaded` and is hidden; the service's copy
   is the one shown.
 - A file starting within 60 s of a track already here is the same track.
 - Map pictures are OpenStreetMap tiles with no words from CARTO, whose
-  addresses, credit and key come from the service (`GET /v1/maps`), with
-  the line drawn in orange; drawn once per appearance and kept in
-  `Squeaky/Maps` as `<id>-osm-<light|dark>.png`. Offline or without a key,
-  the row shows the bare line. The credit line under the list is required.
+  addresses, credit and key come from the service (`GET /v1/maps`).
+  Offline or without a key, the row shows the bare line. The credit line
+  under the list is required.
 - Never Apple Maps or MapKit: David ruled them out on 16 October 2026 (their
   words cannot be removed). He wants maps with no text.
-- The sidebar is a photo from the last card inserted (0.23.0, David,
-  5 November 2026; orange with white words, his request of 16 October 2026,
-  only until a card has had a JPEG). One per card, chosen once it is read
-  (`SidebarPhoto.choose`): the newest upright JPEG, the camera's turn
-  counted, else the newest JPEG; no JPEG leaves the last. A small copy,
-  `Sidebar.jpg` beside people.json, keeps it through restarts and through
-  the Mac copies being removed. Centred, cropped evenly. A band of the
-  window's colour, 90% opaque so the photo shows faintly through it
-  (0.25.3, David, 6 November 2026), sits behind the menu and the title area and fades out
-  over 160 points below it; a short one behind the version line. The words
-  follow light and dark. The icon is his `Resources/AppIcon.png`,
-  drawn into the Mac's rounded square by `Tools/makeicon.swift`.
 - FIT reading is our own (`FITReader`), checked against Garmin's own
   decoder on its sample files. A real fenix 9 file has not been tried yet.
 
 ## People and cameras (stage 4, 16 October 2026)
 
-- `PeopleBook` in `~/Library/Application Support/Squeaky/people.json`, per Mac,
-  seeded on first launch with David, Amanda, Patrick and Gilbert and the five
-  cameras David listed: his R5 Mark II and R7, Amanda's R5 Mark II (zone
-  from the photo), Gilbert's COOLPIX P950 and Patrick's EOS REBEL T3i (zone
-  not set; the T3i's model is a guess until one of his photos is read).
+- `PeopleBook` in `Application Support/Squeaky/people.json`. The family's
+  cameras: David's R5 Mark II and R7, Amanda's R5 Mark II (zone from the
+  photo), Gilbert's COOLPIX P950 and Patrick's EOS REBEL T3i (the T3i's
+  model is a guess until one of his photos is read).
 - A photo finds its camera by owner and model, the model as EXIF records it
   ("Canon EOS R5m2", not "R5 Mark II").
 - A camera is ready for matching only with its zone (from the photo, or a
   fixed zone for cameras that write none) and its clock offset set.
   Offset is seconds the clock is ahead; negative is behind.
-- The NAS folder is kept as share plus path ("homes/patrick/Antarctica"), not
-  a /Volumes path, so it does not depend on where a Mac mounts the share.
-- ExifTool is inside the app (`Contents/Resources/ExifTool`) from 0.5.0.
-  Read camera details with it: ImageIO misses `OffsetTimeOriginal` in Canon
-  CR3 files.
-- Appearance is applied with `NSApp.appearance`; `preferredColorScheme` alone
-  did not switch the window back and forth reliably.
 
 ## Matching and alignment (stage 6, 16 October 2026)
 
@@ -114,24 +88,13 @@ for what was then a Mac app.
 - `TrackTimeline` holds every track's points; a moment between two points
   both within the maximum gap is shared out in proportion to the time,
   altitude too; otherwise the nearest point within the gap; otherwise
-  review. The gap is a setting (Matching card), 2 minutes to start.
+  review. The gap is a setting, 2 minutes to start.
 - A photo with a location of its own keeps it ("Own location"); the watch is
   for photos without one (David's decision in the stage 6 plan).
 - Review reasons: no track within the gap, offset not set, zone not set, no
-  zone in the photo, no time, camera not on the list. A photo in review is
-  imported only when "Without location" is ticked for it.
-- The map of photos (`AlignmentView`, a sheet) shows the list's photos
-  (`mappable`) on a map you drag and zoom (`SlippyMap`, CARTO tiles, six
-  fetched at a time, kept while Squeaky runs): each at its own location, or
-  where its time falls along the tracks by its camera's offset. Only to
-  look at from 0.26.0 (David, 6 November 2026: "only the QR offsets it
-  now"): the slider, the Track choice and "Use this offset" are gone. It
-  works with the card out while the list shows (pictures from the Mac
-  copies) and never opens by itself. A camera's offset comes from the
-  offset code, or typed by hand in Settings, Cameras, as a fallback.
-- Off-screen pictures of the screens: `SQUEAKY_VIEWER=1` and `SQUEAKY_ALIGN=1`
-  with `SQUEAKY_MAP_KEY` (the CARTO key from `~/Sites/tracks/.keys/carto.key`).
-  A probe view needs a background of its own or it draws black.
+  zone in the photo, no time, camera not on the list.
+- A camera's offset comes from the offset code (David, 6 November 2026:
+  "only the QR offsets it now").
 
 ## Folders by day and place (18 October 2026)
 
@@ -152,101 +115,44 @@ for what was then a Mac app.
   city named Puerto Natales "Huertos Endesa".
 - No internet: the first unanswered lookup ends the lookups for that save
   (`PlaceLookup.unreachable`), and the rest go by their day alone instead of
-  each waiting ten seconds. Tests never go online (`FakePlaces`).
+  each waiting ten seconds. Tests never go online.
 
 ## Wrong camera clocks (0.14.0, 18 October 2026)
 
-- Until 0.26.0 the map had a Track choice laying a camera's photos along a
-  chosen track whatever its clock said, and a slider to set the offset;
-  both went with "Use this offset". A clock far out is now set from the
-  offset code.
-- A camera whose offset is an hour or more (the Matching card's "Correct the
-  dates when a clock is out by", `clockFixMinutes`) gets corrected dates in
-  its copies: the EXIF, XMP and QuickTime dates (`Saver.shiftArguments`) and
-  the file dates move by the offset, and the day folder follows. The time
-  zone fields stay as the camera wrote them. The copy check wants
-  DateTimeOriginal moved by exactly that much and every other tag but the
-  dates unchanged. A copy placed later is moved by what was not moved yet
-  (`UnplacedEntry.shifted`). Canon's CTMD TimeStamp cannot be written and
-  stays. The card is never changed.
-- The Photos page names each camera whose clock is out, by how much, and
-  points to the menu below (`PhotoText.clockNote`).
-- The map never opens by itself after a card is read (0.26.0; it used to
-  when a track ran within a day of the photos, with nothing left to line
-  up there now). "See photos on the map" opens it.
-- "Camera clocks", in the sidebar (the menu "Set time and date in camera"
-  until 0.24.0), opens on the first camera and has a page per family
-  camera (`CameraGuide.all`): steps in the camera's own menu words from the
-  maker's manual, with pictures of the camera's screens in
-  `Resources/CameraClock/<camera>` (Canon's manual pictures for the R5
-  Mark II and R7, Nikon's drawings for the P950 drawn to PNG and trimmed,
-  crops of page 34 of the T3i manual). The T3i has no time zone setting:
-  its page says to give it a fixed zone in Squeaky.
+- A camera whose offset is an hour or more (`clockFixMinutes`) gets
+  corrected dates in its copies: the dates move by the offset, and the day
+  folder follows. The time zone fields stay as the camera wrote them. A copy
+  placed later is moved by what was not moved yet (`UnplacedEntry.shifted`).
+  Canon's CTMD TimeStamp cannot be written and stays. The card is never
+  changed.
 
 ## Buttons that can't be used are dimmed (0.26.0, David, 6 November 2026)
 
 - "Disable any button that cannot be used. they should be dimmed." This
   replaces the 1 November rule that such a button says why when clicked.
-- Save photos (`canSave`): a card in, whose it is known, a save folder
-  there (`saveBlock`), photos not saved yet, nothing busy. See photos on the
-  map (`canMap`): photos to show and tracks (or photos with their own
-  location). Name place… needs a selection and the card in. Add camera
-  needs somebody; Save in the person and camera editors a name or a model;
-  Connect Strava the track service (`hasService`); Test connection a NAS
-  folder and address (`canTestNAS`). Eject shows only with a card.
-- Lines Squeaky says on its own keep their fix (`PhotosFix`) as a button
-  beside them: choose whose card, Choose folder… (keeps the folder for that
-  person, then saves), Open Settings, Edit camera (`cameraToEdit`). A save
-  folder missing or not found is said as soon as a card is read, since Save
-  photos is dimmed for it. Any new line clears the fix.
 
 ## Offset code and clock drift (0.17.0, 1 November 2026)
 
-- "Show offset code", in Settings, Cameras, next to Add camera, lays the
-  code over the whole window and puts the window in full screen, back as
-  it was on Close or Escape (`OffsetCodeView`, `showingOffsetCode`; its own
-  window until 0.25.0): the true time to the
-  hundredth, UTC, and a QR code holding it in milliseconds
-  (`OffsetCode.payload`, "squeaky-clock:<ms>"), redrawn every frame. The
-  Mac's clock is checked with `sntp` against the server in /etc/ntp.conf
-  (else time.apple.com) and the shown time corrected; offline it says the
-  Mac's clock is shown as it is. The code is drawn 16 pixels to a square:
-  scaled up afterwards it blurred.
-- 0.17.1: the window goes full screen once it is in a window (`FullScreen`
-  watches for it; asked earlier it stayed small), the code and time sit side
-  by side on a wide window and stacked on a narrow one, and the time shrinks
-  to fit (at 0.17.0 it was cut short). Under the time: "Shutter 1/500 s or
-  faster, mechanical shutter." (David asked for it to be said): the code
-  changes 60 times a second, and a slower or fully electronic shutter
-  catches two codes at once. 1/320 s was still too slow on his camera
-  (1 November 2026). Then "Camera facing the screen straight on.": at 1/500 s
-  with the screen tilted, the reading was still ambiguous.
+- The offset code shows the true time to the hundredth, UTC, and a QR code
+  holding it in milliseconds (`OffsetCode.payload`, "squeaky-clock:<ms>"),
+  redrawn every frame. Under the time: "Shutter 1/500 s or faster,
+  mechanical shutter." (David asked for it to be said): the code changes 60
+  times a second, and a slower or fully electronic shutter catches two codes
+  at once. 1/320 s was still too slow on his camera (1 November 2026). Then
+  "Camera facing the screen straight on.": at 1/500 s with the screen
+  tilted, the reading was still ambiguous.
 - When a card is read, the first and last five photos of each camera are
-  looked at for a code (Vision, on the Mac's own picture of raw files). A
-  code sets the camera's offset to the hundredth: `ClockReading` added to
-  `Camera.readings`, `offsetSeconds` the rounded value.
+  looked at for a code (Vision). A code sets the camera's offset to the
+  hundredth: `ClockReading` added to `Camera.readings`, `offsetSeconds` the
+  rounded value.
 - Drift (`Drift`): fitted through all readings. A photo between two readings
   gets the offset in proportion; after the last, the last plus the drift
-  since. Only while `followsReadings` (the offset is the last reading's): an
-  offset typed or slid by hand since takes over.
-- Every camera on the card set (zone and offset): the map never opens and
-  the photos are saved at once, then the card ejected (David: "just grab all
-  the photos"). So on such a card Name place… comes too late to name the
-  folders. `saveWhenReady` is off only in the self-test.
+  since. Only while `followsReadings` (the offset is the last reading's).
 - A week after a camera's last reading, and each week after, one
   notification ("Time to photograph the offset code with Amanda's Canon EOS
   R5m2."), kind `clock-<camera id>`, checked at launch and every ten minutes.
-- Camera temperature: Canon's `CameraTemperature`, in the maker notes the
-  fast read skips, so read afterwards for one photo per camera per quarter
-  hour, with its position, into `temperatures.json` beside people.json.
-- "Clock drift", a page from the sidebar, shows per camera, each stretch
-  between two readings with its drift, the camera's temperature (average,
-  lowest, highest), the outside temperature and up to three places, and a
-  chart of drift against temperature. The outside temperature is to come
-  from the track service, which does not keep weather yet (brief in memory,
-  `tracks-weather-wanted`); until then that column is empty.
-- Untried on a real camera: reading the code off a photo of the screen,
-  raw files included, and whether the P950 and T3i record a temperature.
+- Untried on a real camera: reading the code off a photo of the screen, raw
+  files included.
 
 ## Tests
 
@@ -255,11 +161,9 @@ for what was then a Mac app.
   memory. Run `SQUEAKY_SCRATCH=<scratch folder> $(swift build -c release
   --triple arm64-apple-macosx14.0 --show-bin-path)/SelfTest` after
   `swift build -c release --triple arm64-apple-macosx14.0 --product SelfTest`
-  (a plain `swift build` also tries `SqueakyUI`, which is phone-only now).
-  The tests of the Mac app (its screens, ExifTool saving, the app model on
-  the Mac) went with it in 0.34.13.
-- The app model is checked in the simulator: `--write-test` and `--flow-test`
-  (debug builds only), with real camera originals.
+  (a plain `swift build` also tries `SqueakyUI`, which is phone-only).
+- The phone's writer is checked in the simulator: `--write-test` (debug
+  builds only), with real camera originals.
 - Tests work in their scratch folder only, never in David's records.
 
 ## The iPhone (0.28.0, David, 14 November 2026)
@@ -274,25 +178,18 @@ for what was then a Mac app.
   for the install. One Release build (`generic/platform=iOS`) goes on both
   phones; the install only copies it (`devicectl device install app`).
 - CR3 and JPG only, never HEIC (David: "the app never handles heic"). CR3
-  first. A .HIF on a card is left there. The Mac is unchanged.
-- ExifTool cannot run on the phone: `NativeMetadata` reads and writes CR3
-  and JPG itself. Canon leaves fixed room for the location (a JPG's GPS block
-  is followed by zeros up to the thumbnail; a CR3's CMT4 box is padded), so
-  the location is written into that room and nothing else moves: the copy
-  has the card's size, and the check proves every other byte is the card's.
-  A file without that room (one ExifTool already rewrote) is refused. The
-  dates, when corrected, are rewritten in place too (EXIF and the CR3's
-  container dates).
-- Proved on the Mac against ExifTool and `Saver.check` with
-  `SQUEAKY_ORIGINALS=<folder of camera originals>` (the Savoie R5 Mark II
-  CR3 and JPG): it reads what ExifTool reads on every file, finds room in
-  every one, and every copy passes the Mac's own check. In the simulator,
-  `--write-test` and `--flow-test` (debug builds only) run the phone's own
-  writer and the whole flow: card, track, save, NAS.
+  first. A .HIF on a card is left there.
+- `NativeMetadata` reads and writes CR3 and JPG itself. Canon leaves fixed
+  room for the location (a JPG's GPS block is followed by zeros up to the
+  thumbnail; a CR3's CMT4 box is padded), so the location is written into
+  that room and nothing else moves: the copy has the card's size, and the
+  check proves every other byte is the card's. A file without that room (one
+  another program already rewrote) is refused. The dates, when corrected,
+  are rewritten in place too (EXIF and the CR3's container dates).
 - `SqueakyCore` builds for the phone and for the Mac self-test; `SqueakyUI`
   for the phone only (0.34.13). The phone's
   screens are its own (`Phone/Squeaky`), four tabs: Photos, Tracks, Queue,
-  Settings. No map pictures on the phone.
+  Settings.
 - The card: opened once in the Files list (a USB-C card reader), with
   Open card; the phone allows no app into a card before that. Each card
   opened is remembered (`CardWatch`, David, 16 November 2026): plugged in
@@ -312,11 +209,8 @@ for what was then a Mac app.
   "/Containers/Data/Application/<id>", the phone's and the simulator's alike.
   A saved photo whose copy has left the phone (a raw on the server) shows no
   square once the card is out.
-- The NAS: its shared folder, connected in the Files app and chosen once in
-  Settings (`NASThroughFiles`), matched by the name the Files app shows (a
-  shared folder's own name is internal, "Nm3Lvwhomes" for homes). Sending
-  runs only while Squeaky is open; the screen stays on while saving or
-  sending.
+- Sending runs only while Squeaky is open; the screen stays on while saving
+  or sending.
 - Each person manages their own photos (David, 15 November 2026), in the
   Photos library since 0.29.15; Squeaky's own working copies leave the phone
   once on the server.
@@ -333,52 +227,33 @@ for what was then a Mac app.
   everything typed (name, track service, camera offsets) and closes the
   keyboard; no Save buttons in the sections (David, 16 November 2026).
   Dragging the page also closes the keyboard.
-- Tracks on the phone show a map as the Mac does (0.29.4): CARTO's wordless
+- Tracks on the phone show a map (0.29.4): CARTO's wordless
   tiles through the service's map source, the route on top in blue (David:
   nothing in Squeaky is orange; blue on the phone), kept in Squeaky/Maps as
   `<id>-phone-<light|dark>.png`; the bare line until a map can be made. Map
   on the left, words on the right; the map credit under the list.
 - The Photos tab's squares are exact, one size, edge to edge (0.29.4).
-- On the Mac's Photos page the sync line follows the title and the buttons
-  sit at the right edge (0.29.4).
-- The server (David, 15 November 2026): "NAS" is "server" on the phone,
-  and the server is any folder the Files app reaches (a file server such as
-  the NAS, a USB drive, a storage app). The day folders go straight into the
-  chosen folder; the person has no NAS folder of their own on the phone
-  (`NASThroughFiles.share`). With a storage app the read-back check reads
-  the app's own copy on the phone. Settings, Server has the steps to
-  connect a file server.
 - Five languages on the phone (David, 15 November 2026), as Countries:
   English, Spanish, French, Simplified and Traditional Chinese, following
   the phone's language. Every text goes through `Words.t("template {0}",
   ...)`; the phone loads `Phone/Squeaky/Words/words-<language>.json` at
-  launch. The Mac loads nothing and shows the templates, so it stays in
-  English and keeps "NAS". The phone's English list turns NAS into server
-  and this Mac into this iPhone. Every new text needs all five lists.
+  launch. The phone's English list turns NAS into server and this Mac into
+  this iPhone. Every new text needs all five lists.
 - Each phone is on its own (David, 15 November 2026): no iCloud, nothing
-  shared with the Macs or other phones except the track service. Settings
+  shared with other phones except the track service. Settings
   holds its one person (anyone else on the phone is removed), the cameras, added by themselves from the first card (zone from
   the photo; offset from the offset code or typed in seconds), the track
-  service (address filled with https://geotrac.cc, key typed) and the NAS.
+  service (address filled with https://geotrac.cc, key typed) and the server.
   Until a camera has an offset its photos are not saved by themselves.
 
 ## The list of photos saved, on the server (0.29.0, David, 16 November 2026)
 
-- Each person's server folder (their NAS folder on the Mac, the chosen
-  folder on the phone) holds a `~Squeaky` folder (`.squeaky` before 0.29.23) with one list per
-  device, `saved-<device>.json` (the Mac's id, or a phone's own), of the
-  photos it saved from cards: name, size, time taken (`ServerList`). Each
-  device writes its own whole list as it opens and after each save; a card
-  being read is checked against all of them, once per card, so a card one
-  Mac or phone handled reads as saved before on every other.
-- Written as Squeaky opens, whenever the server answers and they were not
-  written since it opened, and after each batch sent (0.29.2). The Photos
-  page says so, in David's words (0.29.3): "Sync file saved on NAS. Last
-  save: Mac app @ 20:03" ("on server" on the phone), whichever device wrote
-  last; "Sync file not saved yet."; or "Sync file not saved:" and why. On
-  the Mac it sits on the title row, after the buttons; on the phone, first
-  in the top section. Squeaky's own openings of
-  the NAS are not closed while the lists are written.
+- Each person has a list on the server of the photos saved from cards:
+  name, size, time taken (`ServerList`). A card being read is checked
+  against it, once per card, so a card one phone handled reads as saved
+  before on every other.
+- Written as Squeaky opens, whenever the server answers and it was not
+  written since it opened, and after each batch sent (0.29.2).
 - A server known not to answer is not waited for; then only the device's
   own list counts. Someone else's card on a phone is never checked.
 - This is Squeaky's own record on the server, read only to know what was
@@ -386,15 +261,14 @@ for what was then a Mac app.
 
 ## Offsets shared, the offset code and squares on the phone (0.29.1, David, 16 November 2026)
 
-- Camera offsets go through the same `.squeaky` folder: each device writes
-  `cameras-<device>.json` with the person's cameras that have an offset;
-  for each model the offset set most recently on any device wins
-  (`Camera.offsetSet`; before 0.29.1, the last offset code reading's date).
-  Read as Squeaky opens and before a card is read; written whenever an
-  offset changes. Others' cameras on a phone are never shared.
+- Camera offsets are shared the same way: for each model the offset set most
+  recently on any device wins (`Camera.offsetSet`; before 0.29.1, the last
+  offset code reading's date). Read as Squeaky opens and before a card is
+  read; written whenever an offset changes. Others' cameras on a phone are
+  never shared.
 - The phone shows the offset code full screen (Settings, Cameras, Show
   offset code), at full brightness, its clock checked against
-  time.apple.com by one NTP question, as the Mac does with sntp.
+  time.apple.com by one NTP question.
 - The Photos tab on the phone shows the photos still to be saved as square
   pictures, three to a row; already saved ones are left out. Why photos
   wait is one line per reason, with how many.
@@ -405,33 +279,31 @@ for what was then a Mac app.
 
 - Raws on the server, not on the phone: CR3 copies from the person's own
   card are removed from the phone as soon as they are on the server and
-  checked (tidy with "until on the server" for raws only); JPGs stay. A raw
-  saved without a location cannot be placed later once it has left.
+  checked; JPGs stay. A raw saved without a location cannot be placed later
+  once it has left.
 - Someone else's card on a phone: JPGs only; its raws are left on the card.
 - The phone shows a panel before every save (`TrackCheck.ready`): tracks
   checked first, then "Latest track: <name>, starts <date>", "Not all
   photos have a track" when it applies, and Save photos, Check tracks
-  again, Don't save. The Mac keeps its panel for missing tracks only.
+  again, Don't save.
 - Since 0.29.20 the track service names its tracks (tracks 0.4.1, field
   `place`), so every site shows the same; Squeaky shows that name and names
   only tracks the service does not hold itself.
-- Tracks are named by where they are (`TrackPlaces`, Mac and phone): start,
+- Tracks are named by where they are (`TrackPlaces`): start,
   middle and end looked up on OpenStreetMap in English at zoom 10; one town
   for all three gives "Ronda, Andalusia", else the region it starts in. Kept
   in trackplaces.json beside people.json; never looked up in the self-test.
   The map data has regions, not landscapes ("Aragon", not "Pyrénées").
-- The phone's background is the newest JPG of the last card (the Mac's
-  sidebar photo), filling the screen behind every tab, under a dark layer in
-  dark mode and a light one in light mode.
-- Settings shows the server folder's whole path, as the Files app names it,
-  saved when the folder is chosen (0.29.8): opening Settings never asks the
-  NAS, which froze the tab while it answered. Nothing on the main thread
-  opens the server folder.
+- The phone's background is the newest JPG of the last card
+  (`SidebarPhoto.choose`: the newest upright JPEG, the camera's turn
+  counted, else the newest JPEG; a small copy, `Sidebar.jpg` beside
+  people.json, keeps it through restarts), filling the screen behind every
+  tab, under a dark layer in dark mode and a light one in light mode.
 - The Photos tab's squares show only while the card is in.
 - Saving on the phone reads the card once (0.29.9): the copy is made with
   the location and dates written on the way and fingerprinted
   (`NativeMetadata.copyPatched`), then the copy alone is read and checked
-  against that fingerprint (`checkCopy`). The Mac's saving is unchanged.
+  against that fingerprint (`checkCopy`).
 - Squares (0.29.9): one per frame (the JPG of a RAW+JPG pair), 3-point
   gaps, 4-point corners, filled to their edges. Made from the JPG itself:
   the preview inside a JPG is 160x120 with black bands. A raw's own preview
@@ -441,7 +313,7 @@ for what was then a Mac app.
 
 - Each burst goes into its own folder inside its day folder: "burst_01",
   "burst_02", numbered on from the burst folders already in that day folder
-  on the device. Mac and phone alike, so the NAS gets the same folders.
+  on the device, so the NAS gets the same folders.
 - A burst is two or more frames shot in one of Canon's continuous drive
   modes (ContinuousDrive 1, 3, 4, 5, 8, 10: Continuous, Speed Priority,
   Low, High, High+, Silent), each within 2 s of the last. Single shots never
@@ -449,8 +321,7 @@ for what was then a Mac app.
   "Single", some under a second apart. A camera with no drive mode: three
   or more frames each under a second apart. RAW and JPG of a frame together.
 - The drive mode is read natively on the phone (maker notes, CameraSettings
-  value 6); on the Mac by ExifTool only for photos within 2 s of another,
-  since the fast card read skips the maker notes.
+  value 6).
 - No real burst has been tried yet: the stand-in was a copy with its drive
   mode and times changed.
 
@@ -463,17 +334,14 @@ for what was then a Mac app.
 - Offset codes are looked for in one file per frame, the JPG of a RAW+JPG
   pair; a raw alone in its own large preview, not decoded.
 - The sync line's last save is remembered between launches and noted
-  whenever Squeaky reads the server folder, not only when it writes.
+  whenever Squeaky reads the server's list, not only when it writes.
 
 ## No silent failures (0.29.11, David, 16 November 2026: "dont fail silently")
 
-- Every way of not reaching the server folder says why: in Settings under
-  Folder, on the sync line ("Sync file not saved:" and why), and on the step
-  lines while a card is read ("...: <why> Going on with this phone's own
-  list."). Reasons: no folder chosen; the folder chosen can't be found any
-  more (the bookmark no longer resolves); the server isn't answering (the
-  Files app's connection is down), with the phone's own words; no answer
-  within 15 seconds; a sync file that couldn't be written or read.
+- Every way of not reaching the server says why, and so do the step lines
+  while a card is read ("...: <why> Going on with this phone's own list.").
+- Finding no sync file at all is said ("No sync files found on the
+  server."), never shown as "not saved yet" (0.29.23).
 
 ## The sync files kept here; saved photos keep their square (0.29.12, David, 16 November 2026)
 
@@ -535,10 +403,10 @@ for what was then a Mac app.
 
 - 0.29.12 made card reading use the device's copy of the sync files only,
   and nothing filled that copy after the update: the phone found it empty
-  and saved photos the Mac had saved long ago again. Now a missing or empty
+  and saved photos saved long ago elsewhere again. Now a missing or empty
   copy is read from the server first ("Reading the list of photos already
   saved, from the server"); if that fails, the panel before saving says why
-  and that photos saved on the Mac may be saved again, and its button reads
+  and that photos saved elsewhere may be saved again, and its button reads
   Save anyway.
 
 ## Who an SD card belongs to (0.29.19, David, 16 November 2026)
@@ -555,26 +423,13 @@ for what was then a Mac app.
 
 ## Sync files written safely (0.29.21, David, 17 November 2026)
 
-- Sync files are written through a coordinated write (`ServerList.put`),
-  as they are read, since a plain write could hang on the NAS through the
-  Files app; only when something is new since the device's last write
-  (a fingerprint of its list and offsets); in the background, never holding
-  up a card; tried again each minute while it fails. The line then says
-  "Not synced with the NAS yet: <why> Trying again each minute; your photos
-  are not affected, you can carry on." ("server" on the phone).
+- Sync files are written only when something is new since the device's last
+  write (a fingerprint of its list and offsets); in the background, never
+  holding up a card; tried again each minute while it fails. The line then
+  says "Not synced with the server yet: <why> Trying again each minute; your
+  photos are not affected, you can carry on."
 - The one-off reset of SD cards marked someone else's runs as Squeaky starts,
   before any card is read.
-
-## The sync folder made visible (0.29.23, David, 17 November 2026)
-
-- The phone reaches the NAS through the Files app, which hides folders
-  whose name starts with a dot: ".squeaky" looked absent, so the phone never
-  saw the Mac's list and said "not saved yet". The sync files now live in
-  "~Squeaky" in each person's server folder (0.29.24; the tilde keeps it at
-  the top of the list, David's choice); each device moves the old
-  hidden folder's files there the first time (`ServerList.moveFromHidden`).
-  Finding no sync file at all is said ("No sync files found on the server."),
-  never shown as "not saved yet".
 
 ## No name on the phone (0.29.25, David, 17 November 2026)
 
@@ -590,24 +445,18 @@ for what was then a Mac app.
 ## The wheel (0.29.26, David, 17 November 2026)
 
 - Any wait longer than half a second shows the spinning wheel beside its
-  line, in Squeaky (his rule for this project only): reaching the NAS on the
-  sync line ("Reaching the NAS"), moving photos out of Files, naming tracks
-  by place, working out the server folder's path in Settings, and every
-  step that already had one.
+  line, in Squeaky (his rule for this project only): moving photos out of
+  Files, naming tracks by place, and every step that already had one.
 
 ## One synced list per person (0.29.27, David, 17 November 2026: "i want a synced list. everyone their own is not a sync")
 
-- Each person's "~Squeaky" holds one `saved.json` (every photo saved by any
-  device for that person) and one `cameras.json` (each camera's newest
-  offset), each with when and by which kind of device it was last updated.
+- Each person has one `saved.json` (every photo saved by any device for
+  that person) and one `cameras.json` (each camera's newest offset) on the
+  server, each with when and by which kind of device it was last updated.
   A device reads them, adds what it saved, and writes them back only when
   something is new, once a card's save is done or a batch is sent, never
   per photo; entries are never removed, and anything lost to two writes at
-  once is added again at the next. The Mac keeps one per person it saves
-  for. The per-device files of 0.29.2 to 0.29.26 are merged in the first
-  time, then removed from the NAS.
-- The sync line: "Sync list: 4,230 photos, last updated by the Mac app @
-  01:21".
+  once is added again at the next.
 
 ## HIF photos, reasons, mobile data (0.29.28, David, 17 November 2026)
 
@@ -622,9 +471,6 @@ for what was then a Mac app.
 - The saving line is two fixed lines, "Saving X of Y" and "Z left" (a
   blank second line until known), the wheel beside the first; "adding to
   Photos" is no longer said.
-- Settings, Server: "Allow backup over mobile data", off by default; while
-  off and the phone is on mobile data only, sending waits for Wi-Fi and
-  says so.
 
 ## Sending while locked, line breaks, titles (0.29.29, David, 17 November 2026)
 
@@ -640,8 +486,7 @@ for what was then a Mac app.
   line (`Sentences`, `LineBreaks`); a soft break (`LineBreaks.soft`) is ", "
   on one line and a new line otherwise. A time never splits.
 - The phone's Queue line: "DAVL4150.CR3 to Squeaky, ≈ 9 h 15 min left
-  (speed: average)", no full stops, broken at the comma when long. The Mac
-  keeps its own line.
+  (speed: average)", no full stops, broken at the comma when long.
 - Page titles sit in the top row on the left, smaller, level with the round
   button (`PageTitle`). Clear photos is red. The line under a row with the
   wheel starts at the wheel. Queue: "Not sent" is "Failed".
@@ -659,10 +504,8 @@ for what was then a Mac app.
   anyone running their own. Once a key is saved: the address, a green check
   for the key, Change and Remove (red) side by side; Change opens the
   fields, saved with the top checkmark.
-- Server: an i in its heading opens the steps to connect a file server
-  (the separate line is gone); Change and Remove side by side, Remove red.
 - Tracks: the status line has no box; an Import button at the top right
-  takes GPX or FIT files from the Files list, as the Mac's import does.
+  takes GPX or FIT files from the Files list.
 
 ## Unsaved photos tried again (0.29.31, David, 17 November 2026)
 
@@ -747,7 +590,6 @@ for what was then a Mac app.
   the server" instead of failing.
 - Once on each phone (`mobileDataReminded`), an alert at launch: "Mobile
   data", how to stop sending over it, "Open iPhone Settings" and "Close".
-  Not shown in the debug flow test.
 
 ## "Is this your card?" from its button (0.29.39, David, 17 November 2026)
 
@@ -808,55 +650,35 @@ for what was then a Mac app.
 
 ## Each photo timed in the record (0.29.45, David, 17 November 2026)
 
-- `AppModel.onPhotoTimed` hands each photo sent through every step to the
-  phone, which adds a line to `background-runs.log`: name, size, total, and
-  the time spent looking, sending, reading back and naming, with the sending
-  speed. Nothing on screen ("no need to report on the app. at least not yet").
+- `AppModel.onPhotoTimed` hands each photo sent to the phone, which adds a
+  line to `background-runs.log`: name, size, total, and the time spent on
+  each step, with the sending speed. Nothing on screen ("no need to report
+  on the app. at least not yet").
 
-## The buffer server, bufr.cc (0.30.0, David, 17 November 2026)
+## The server, bufr.cc (0.30.0, David, 17 November 2026)
 
-- Away from home, photos go to bufr.cc (its own project, ~/Sites/bufr.cc), and a
-  container on the NAS fetches them home; at home they go straight to the
-  NAS as before. Why: the home is behind CGNAT, so Tailscale only reaches the
-  NAS through the Miami relay, about 0.5 MB/s; Cloudflare took 2 MB/s.
-- At home or not: `GET /v1/status` says `atHome` when this device's address
-  is the one the NAS last fetched from. Asked at most once a minute
-  (`useBuffer`); the buffer server not answering means the NAS route.
-- `sendThroughBuffer` hands up to 30 photos at a time to `BufferUploads`: on
-  the iPhone a background URLSession (`.buffer` identifier), which carries on
-  while Squeaky is closed or the phone locked, with no notification; on the
-  Mac an ordinary session. Each upload carries its fingerprint, which R2
-  checks: no reading back. When all are done the phone wakes Squeaky
-  (`PhoneAppDelegate`, `PhoneModel.shared`) to hand over the next 30.
-  BackgroundWork asks for no continued-processing task on this route.
-- The path sent: the Mac's `nasFolder` ("homes/david/Squeaky") plus the
-  photo's relative path; on the phone the Files folder's path
-  (`nasBookmarkPath`, "home/Squeaky"), which bufr.cc turns into
-  "homes/<user>/Squeaky" from the key.
+- Photos go to bufr.cc (its own project, ~/Sites/bufr.cc), and a container
+  on the NAS fetches them home. Why: the home is behind CGNAT, so the NAS was
+  reached from away at about 0.5 MB/s; Cloudflare took 2 MB/s.
+- `sendThroughBuffer` hands photos to `BufferUploads`: a background
+  URLSession (`.buffer` identifier), which carries on while Squeaky is closed
+  or the phone locked, with no notification. Each upload carries its
+  fingerprint, which R2 checks: no reading back. When all are done the phone
+  wakes Squeaky (`PhoneAppDelegate`, `PhoneModel.shared`) to hand over the
+  next ones. BackgroundWork asks for no continued-processing task for them.
 - The keychain item on the iPhone is readable after first unlock, so a
   relaunch with the phone locked still has the key.
-- A NAS batch already going asks `useBuffer` before each next photo, so a
-  key saved mid-batch, or leaving home, hands over without reopening (0.30.1).
-- Each buffer upload is timed from its first bytes going up, not from being
-  handed over: 30 are handed over and two go at a time, so the time spent
+- Each upload is timed from its first bytes going up, not from being
+  handed over: 30 were handed over and two went at a time, so the time spent
   waiting its turn made 40 s read as 2 min 18 s (0.30.2).
 - Over HTTP/2 every handed-over upload goes at once on one connection, so a
   photo's own time is its share of the line: "8 min per photo", "36 h
   left". `BufferUploads.pace()` counts the bytes of all of them over three
   minutes; `sendingSeconds` and the speeds recorded use it (0.30.3).
-- A phone with no server folder chosen yet sends through the buffer server,
-  as "home/Squeaky/...", wherever it is: Amanda's phone until her folder is
-  chosen at home in Panama, over the home network with no Tailscale (0.30.4).
-  Once a folder is chosen, home goes straight to the NAS again.
-- A photo counts as sent once at bufr.cc. "Waiting on the buffer server"
-  (Queue) is what the NAS has not fetched yet; "Connected to server" or
-  "Connected to buffer server" says the route (David's words).
-- Settings: a "Buffer server" section (phone) and card (Mac), address and
-  key, default address https://bufr.cc.
-- Simulator: `--flow-test ... --buffer <address> <sender key>` sends through
-  a local `wrangler dev` of bufr.cc; then `nas/fetch.py` with `BUFR_ONCE=1`
-  fetches into a scratch folder. A fetch from the same address within ten
-  minutes makes it "at home" and the NAS route is taken: use a fresh store.
+- A photo counts as sent once at bufr.cc. "Waiting on the server" (Queue)
+  is what the NAS has not fetched yet.
+- Settings: a "Server" section (called "Buffer server" until 1.0.6), address
+  and key, default address https://bufr.cc.
 
 ## Photos by day, chosen by hand (0.31.0, David, 18 November 2026)
 
@@ -901,7 +723,6 @@ for what was then a Mac app.
   button, "Select 67" or "Deselect 67", then its photos.
 - The slide works in screen coordinates for both the finger and the
   squares: a named coordinate space put it a row off.
-- The flow tests select every photo before saving.
 
 ## Photos held when the camera has no offset: replaced (0.31.8)
 
@@ -918,10 +739,9 @@ for what was then a Mac app.
 
 ## The buffer bar reaches 100% (0.31.7, David, 18 November 2026)
 
-- A photo going to the buffer server fills its bar on `StepWeights.buffer`
-  (sending is all of it): on the NAS weights it stopped at 62% ("62% is the
-  maximum value I see before the image disappears"), the reading back and
-  naming never happening on that route.
+- A photo going to the server fills its bar on `StepWeights.buffer`
+  (sending is all of it), so it reaches 100% ("62% is the maximum value I
+  see before the image disappears").
 
 ## The choice, no duplicates, lists at bufr.cc, the red line, locations in Photos (0.31.8, David, 18 November 2026)
 
@@ -936,23 +756,20 @@ for what was then a Mac app.
   (`alreadyCopied`); those are left out and unticked: "8 photos already
   copied, not copied again." Photos copied before without a location
   included: Locations in Photos (below) is the way to place them.
-- Sync lists at bufr.cc too (bufr.cc 0.2.1, `GET`/`PUT /v1/lists`, header
-  `X-Path` = the person's base + "/~Squeaky/saved.json" or "cameras.json",
-  the same path the NAS has; `bufferBase`). `syncThroughBuffer` reads both,
-  adds them to the copy kept here (`keepServerCopy`: never replaced, only
-  added to, the NAS read included), and writes back when something is new.
-  Run first in `shareWithServer` (as Squeaky opens, after each save and
-  batch) and before each card is read, at most 10 s ("Reading the sync list
-  from the buffer server"). Reached, it clears the sync line's problem; the
-  NAS write passes on what it added. Card reading itself stays local.
+- Sync lists at bufr.cc: `syncThroughBuffer` reads both, adds them to the
+  copy kept here (`keepServerCopy`: never replaced, only added to), and
+  writes back when something is new. Run first in `shareWithServer` (as
+  Squeaky opens, after each save and batch) and before each card is read,
+  at most 10 s ("Reading the sync list from the buffer server"). Reached, it
+  clears the sync line's problem. Card reading itself stays local.
 - The red line (`InternetState`, `InternetLine`): fixed at the very top,
-  over every tab on the phone (`safeAreaInset` on the TabView) and above
-  the page on the Mac. "No internet connection" from the device's network
-  state; "The internet connection is unstable" from `NetHealth`: the track
-  service, the buffer server (status, lists, uploads) and map tiles report
-  each request; two network failures within a minute, until two requests
-  in a row get through (David: "the app should tell us when the internet is
-  unstable/not connected", "in red", "stays visible when scrolling").
+  over every tab on the phone (`safeAreaInset` on the TabView). "No internet
+  connection" from the device's network state; "The internet connection is
+  unstable" from `NetHealth`: the track service, the server (status, lists,
+  uploads) and map tiles report each request; two network failures within
+  a minute, until two requests in a row get through (David: "the app should
+  tell us when the internet is unstable/not connected", "in red", "stays
+  visible when scrolling").
 - Locations in Photos (phone, `LibraryLocations`, David: "much cleaner"):
   photos in the Photos app with no location, taken from two days before the
   first track on, whose original is a JPG from a camera Squeaky knows with
@@ -974,7 +791,7 @@ for what was then a Mac app.
 - The panel before saving shows the latest track's map (`TrackLargeMap`,
   shared with the large map page, made at its size) with the map credit.
 - Photos of the offset code are left out of the list (`offsetCodeFrames`, by
-  frame), on the phone and the Mac: never shown, copied or sent. A reading
+  frame): never shown, copied or sent. A reading
   that changed the record adds "Offset updated for <model>" to
   `offsetNotices`, shown under the red line inside Squeaky (`NoticeLines`),
   never a system notification, until closed.
@@ -1012,8 +829,7 @@ for what was then a Mac app.
 - Never open the app, or anything else, on his screen without asking first.
 - Never delete anything on his computer, not even copies or scratch files
   made here (his rule, 16 October 2026). Ask in the chat first. The one
-  exception he gave: each new build replaces the previous Squeaky in
-  Applications and in `build/`.
+  exception he gave: each new build replaces the previous one in `build/`.
 - Raise `appVersion` in `Sources/SqueakyCore/Version.swift` with every change
   that is committed or installed, the phone's included, and start the
   commit subject with that number (David, 16 November 2026: six phone
@@ -1027,11 +843,11 @@ for what was then a Mac app.
 
 ### Squeaky scope: send and check once
 
-Squeaky's job on the NAS ends with the send and its first check (read back and compared on arrival). David, 5 Nov 2026: "we're not building a continued integrity tool". No later look at the NAS to decide anything, e.g. before removing Mac copies.
+Squeaky's job ends with the send and its first check on arrival. David, 5 Nov 2026: "we're not building a continued integrity tool". No later look at the NAS to decide anything.
 
 **Why:** the NAS has RAID plus a nightly remote Hyper Backup, and David plans to sort the photos later, deleting or renaming files and folders, so later checks would misfire.
 
-**How to apply:** decisions about photos already sent rest on Squeaky's own record of the send, never on what the NAS holds now. Mac copies are removed 30 days after reaching the NAS (matches the Mac Trash's 30 days; time to use the photos while fresh). Related: [[squeaky-state]].
+**How to apply:** decisions about photos already sent rest on Squeaky's own record of the send, never on what the NAS holds now. Related: [[squeaky-state]].
 
 ### Squeaky: push without asking
 
@@ -1039,13 +855,12 @@ On Squeaky, push without asking (David, 6 Nov 2026: "since push does nothing
 more than save versions on this project, dont ask me for push on this
 project only").
 
-**Why:** Squeaky is a Mac app; GitHub holds its versions and nothing goes
-live from a push, unlike his Cloudflare sites where a push to main is a
-release.
+**Why:** GitHub holds Squeaky's versions and nothing goes live from a push,
+unlike his Cloudflare sites where a push to main is a release.
 
 **How to apply:** after a Squeaky commit is built and tested, push it
-without a question. Still ask before installing a new build on his Mac
-(it quits his running Squeaky). Every other project keeps the push
+without a question. Still ask before installing a new build on the phones
+or uploading to Apple. Every other project keeps the push
 question. Claude Code's own safety check treats a push as a release, so
 `.claude/settings.json` here allows `git push` (12 November 2026, his
 yes). The project lives in ~/Apps/squeaky since 24 November 2026. Exception to [[david-plan-then-ask-to-push]] and
@@ -1066,17 +881,17 @@ Said 26 Oct 2026: in changes made across all projects, only Squeaky's notes are 
 ## Videos (0.33.0, David, 20 November 2026)
 
 - MP4, MOV and CRM (Canon RAW video) are listed, selected, matched and saved
-  like photos, on the phone and the Mac alike (`PhotoKinds.videos`).
-- Videos are read and written by `NativeMetadata` on both, never ExifTool:
-  Canon keeps the CR3's CMT1 to CMT4 boxes in its videos, so the location goes
-  into the padded CMT4 and every other byte stays the card's
-  (`Layout.movie`, kept apart from `cr3`). A video with no such room is
-  saved unchanged without a location, and the save line says how many.
-  Without Canon's boxes the start time is the container's, in UTC.
-- Untested on a real Canon video at 0.33.0 (none on the Mac): the self-test
-  builds one (`SelfTest.videos`) with Canon's boxes appended. Check on the
-  first real card.
-- Squares and the Mac's preview show a frame (`MovieFrames.picture`), a play
+  like photos (`PhotoKinds.videos`).
+- Videos are read and written by `NativeMetadata`: Canon keeps the CR3's
+  CMT1 to CMT4 boxes in its videos, so the location goes into the padded
+  CMT4 and every other byte stays the card's (`Layout.movie`, kept apart
+  from `cr3`). A video with no such room is saved unchanged without a
+  location, and the save line says how many. Without Canon's boxes the start
+  time is the container's, in UTC.
+- Untested on a real Canon video at 0.33.0: the self-test builds one
+  (`SelfTest.videos`) with Canon's boxes appended. Check on the first real
+  card.
+- Squares show a frame (`MovieFrames.picture`), a play
   mark and the length bottom left ("10:07"). A CRM is purple with a broken
   video icon (0.33.1, David), never a picture. On the phone, videos go into
   Photos with the location given to Photos (it does not read CMT4); CRM never
@@ -1091,8 +906,8 @@ Said 26 Oct 2026: in changes made across all projects, only Squeaky's notes are 
 
 ## Geotag became Squeaky (0.34.0, David, 20 November 2026)
 
-- Every name is Squeaky: the apps, bundle ids (`com.webpty.squeaky`), modules
-  (`SqueakyCore`, `SqueakyUI`, `SqueakyApp`), the phone project and scheme
+- Every name is Squeaky: the app, bundle ids (`com.webpty.squeaky`), modules
+  (`SqueakyCore`, `SqueakyUI`), the phone project and scheme
   (`Phone/Squeaky.xcodeproj`, `SqueakyPhone`), and
   the folders, the keychain service, the phones' link service
   (`squeaky-trk`) and Garmin Connect scheme (`squeaky-ciq`), the test settings
@@ -1101,17 +916,10 @@ Said 26 Oct 2026: in changes made across all projects, only Squeaky's notes are 
   github.com/webpty/squeaky. The watch app id is unchanged (it carries no name).
 - The icon is David's cat (`Resources/AppIcon.png`, 1024, no transparency); the
   watch app is Geotrac now, in the tracks project. Chinese uses "Squeaky" too.
-- The name Geotag survives in code only to carry data over: `FromGeotag` on a
-  Mac's first launch moves Application Support/Geotag, ~/Pictures/Geotag (and
-  the paths in the records), iCloud Drive/Geotag, the settings, the track
-  service key (the Mac asks for its password once) and opening on a card;
-  `ServerList.oldFolderNames` moves "~Geotag" lists to "~Squeaky"; leftover
-  ".geotag-" working copies are still cleared. The phones start empty: a new
-  app; Geotag is deleted by hand once its queue is empty.
-- bufr.cc only keeps lists under "~Geotag" until its own session accepts
-  "~Squeaky": until then the phone cannot read the lists through it.
+- The phones started empty: a new app; Geotag is deleted by hand once its
+  queue is empty.
 - The server photo folders (homes/david/Geotag, homes/amanda/Geotag) are
-  David's to rename on the NAS; each device's Server setting then follows.
+  David's to rename on the NAS.
 
 ## Phone panel, delete and selecting (0.34.2, David, 20 November 2026)
 
@@ -1120,7 +928,6 @@ Said 26 Oct 2026: in changes made across all projects, only Squeaky's notes are 
   Delete in the middle of the screen; Delete removes every file of the square
   from the card (`AppModel.deleteFromCard`), the only thing Squeaky writes to a
   card. Copies already saved stay. The panel moves on to the next square.
-- No Delete on the Mac (David, 20 November 2026: "no"): it keeps opening cards read-only (`CardGuard`), never writable, not even for a delete. The one exception to every feature on both.
 - A video starts behind its picture and shows once its first frame is there.
 - Each square watches its own picture (`PictureBox`) and square positions sit
   in `SpotBox`: neither redraws the page, which shook while a card loaded.
@@ -1145,9 +952,9 @@ Said 26 Oct 2026: in changes made across all projects, only Squeaky's notes are 
 - Dark mode is dark grey, not black (`Palette`: page 0.12, cards 0.20, panel
   0.25); every list row takes `Palette.card` (`cardRows`). Light is unchanged.
 - "Hide already saved" (`hideSaved`, on to start, kept) replaces "Include
-  previously saved" on both: on, saved photos are hidden and cannot be
+  previously saved": on, saved photos are hidden and cannot be
   selected or saved (`choosable`); off, they show, and saving them copies
-  them again. The Mac's "Hide photos saved before" became the same switch.
+  them again.
 - The phone looks in the Photos library before adding a photo or video
   (`PhoneLibrary.index`: assets taken within two days of the card's span, by
   original file name, jpeg as jpg, and moment within 2 s, or 14 h without a
@@ -1175,7 +982,7 @@ Said 26 Oct 2026: in changes made across all projects, only Squeaky's notes are 
   Until then Squeaky stays the phone side of geotrac.
 - The watch app is a geotrac thing: to be named Geotrac, its code moved to
   the tracks project (in that project's own session).
-- 0.34.9 (David, 21 November 2026): the card out (taken out, ejected, or let go of and then taken out), the Photos page empties on the phone and the Mac (`forgetCard`): photos, counts, owner, days; all read again when it is back. No Clear button on either. This replaces the 6 November rule that the Mac kept the list. The sync line moved from Photos to Settings on both.
+- 0.34.9 (David, 21 November 2026): the card out (taken out, ejected, or let go of and then taken out), the Photos page empties (`forgetCard`): photos, counts, owner, days; all read again when it is back. No Clear button. The sync line moved from Photos to Settings.
 
 ## Cards read once, Save selected orange (0.34.12, David, 25 November 2026)
 
@@ -1184,7 +991,7 @@ Said 26 Oct 2026: in changes made across all projects, only Squeaky's notes are 
   size and modification date. The next time the card is read only photos not
   seen before, or changed since, are opened ("since you know this card had
   1900 photos last time, only 20 are new"); the rest come from the memory, so
-  "Reading 0 of 20" counts only those. Phone and Mac alike. "Try again" on
+  "Reading 0 of 20" counts only those. "Try again" on
   unsaved photos reads every photo afresh (`read(fresh: true)`). Raise
   `CardReadMemory.reader` whenever what is read from a photo changes, so
   every card is read afresh once. The first read of each card after 0.34.12
@@ -1336,8 +1143,8 @@ Said 26 Oct 2026: in changes made across all projects, only Squeaky's notes are 
 ## App Review check (1.0.1, David, 27 November 2026)
 
 - `Phone/Squeaky/PrivacyInfo.xcprivacy`: settings (CA92.1), file dates of
-  the chosen card and Squeaky's own files (3B52.1, C617.1), free space on the
-  server folder (E174.1); no tracking, nothing collected declared. Add a
+  the chosen card and Squeaky's own files (3B52.1, C617.1); no tracking,
+  nothing collected declared. Add a
   reason whenever new code uses another API on Apple's required-reason list.
 - The Photos full-access text names both uses (locations, and never adding a
   photo twice); Bluetooth names the Geotrac watch app.
@@ -1356,23 +1163,17 @@ Said 26 Oct 2026: in changes made across all projects, only Squeaky's notes are 
   own Paste button while the clipboard holds text, a bin top right that asks
   before removing the key, Cancel and Save). No Change or Remove buttons, and
   no tick at the top of Settings any more.
-- No direct access to the server (David: Tailscale no longer needed to show
-  it in Files): the Server section, its folder, its checks and the steps to
-  connect a file server are removed. Every photo goes through bufr.cc and the
-  NAS fetches it into homes/<person>/Squeaky ("home/Squeaky" from the key);
-  the sync list and offsets go through bufr.cc only. A folder chosen before is
-  let go of at launch. With no buffer key, sending waits and says so. The NAS
-  code stays in the core, unused by the phone.
+- No direct access to the server: every photo goes through bufr.cc and the
+  NAS fetches it; the sync list and offsets go through bufr.cc only. A
+  folder chosen before is let go of at launch. With no server key, sending
+  waits and says so.
 - Untried on a phone at 1.0.2.
 
 ## Sync lists at bufr.cc, and errors in red (1.0.3, David, 28 November 2026)
 
-- bufr.cc accepts only lists under a "~Geotag" folder, so from 0.34.0 every
-  sync through it was refused ("Only Geotag's sync lists are kept.") and
-  nothing synced. Squeaky now files them there (`bufferListFolder`), under
-  home/Squeaky, and once per person takes in the lists kept under
-  home/Geotag before the rename. bufr.cc accepting "~Squeaky" is its own
-  session's work; Squeaky does not depend on it.
+- Until 1.0.6 bufr.cc kept sync lists only under a "~Geotag" folder, so
+  Squeaky filed them there; once per person it takes in the lists kept under
+  home/Geotag before the rename.
 - Errors show in a red section at the top of Settings, one line each (GPS
   tracks service, buffer server, sync list, watch), with a copy icon in its
   corner that copies them all (David). The status lines no longer carry them.
@@ -1390,3 +1191,31 @@ Said 26 Oct 2026: in changes made across all projects, only Squeaky's notes are 
   "1,234 items" (photos and videos alike, so items), and "Last update" with
   the day ("28 Nov 2026", the phone's own order); which device wrote it is no
   longer said, the Mac being gone. "Not synced yet" before the first.
+
+## 1.0.6: cleanup, the server, Locations (David, 1 December 2026)
+
+- About 2,300 lines of unused code removed: the Mac-era features and direct
+  NAS sending. The phone removes its old NAS address, user name and password
+  on first launch.
+- The app no longer names any NAS folder. Uploads go to bufr.cc's v2 API
+  with only the day folder and file name (`PUT v2/photos`, `X-Path` like
+  `2026.11.17 Ronda/IMG_0001.JPG`); the sync lists go by name only
+  (`v2/lists`, `saved.json`, `cameras.json`). bufr.cc decides where things
+  land: `homes/<NAS user>/Squeaky/...`, the NAS user being set per person on
+  bufr.cc's Settings page. The old Geotag-era lists are still taken in once
+  through v1.
+- In the app, "Buffer server" is called "Server" everywhere.
+- The Tracks page became Locations, same icon, shown to everyone. With
+  Geotrac's tracks on it has two parts at the top, Tracks and Places, on a
+  flat switch (no glass); with them off, Places alone.
+- Places: "Record this place" saves the phone's location as a dot with its
+  time, named by OpenStreetMap, kept on the phone only (`spots.json` beside
+  the people list), removed with a confirmation. Location access is asked
+  the first time it is needed, while the app is open; refused, an alert
+  links to the phone's Settings.
+- Add location on the Photos page, for the selected photos: a centred alert
+  offers "Here, now" (which also records the place) or one of the latest
+  eight places. Those photos are saved there, ahead of the tracks; a photo
+  whose camera wrote its own location keeps it. Places are never given to
+  photos by time.
+- Still to decide with David: adding a location to photos already saved.
