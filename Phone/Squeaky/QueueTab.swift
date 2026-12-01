@@ -57,7 +57,7 @@ struct QueueTab: View {
                     if held > 0 { LabeledContent(Words.t("Waiting for the tracks"), value: held.formatted()) }
                     LabeledContent(Words.t("On the NAS"), value: sent.formatted())
                     if model.bufferKeySaved, let held = model.bufferWaiting {
-                        LabeledContent(Words.t("Waiting on the buffer server"), value: held.formatted())
+                        LabeledContent(Words.t("Waiting on the server"), value: held.formatted())
                     }
                     // Retry as a round button beside the count, once one has failed (0.29.41).
                     HStack {

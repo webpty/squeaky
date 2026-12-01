@@ -1881,7 +1881,7 @@ public final class AppModel: ObservableObject {
         if bufferClient != nil {
             if let why = await syncThroughBuffer(personId) { savedListProblem = why }
         } else {
-            savedListProblem = Words.t("No buffer server key.")
+            savedListProblem = Words.t("No server key.")
         }
         applySavedList(personId)
     }
@@ -1912,11 +1912,11 @@ public final class AppModel: ObservableObject {
         var problem: String?
         // Through the buffer server only (1.0.2, David: no direct access to the server).
         if bufferClient != nil {
-            syncActivity = Words.t("Reading the sync list from the buffer server")
+            syncActivity = Words.t("Reading the sync list from the server")
             for person in people { if let why = await syncThroughBuffer(person.id) { problem = why } }
             syncActivity = nil
         } else {
-            problem = Words.t("No buffer server key.")
+            problem = Words.t("No server key.")
         }
         if let problem {
             sharedProblem = problem
@@ -2177,7 +2177,7 @@ public final class AppModel: ObservableObject {
         if bufferClient != nil {
             await sendThroughBuffer()
         } else if queueEntries.contains(where: { $0.state == .waiting && !$0.held }) {
-            say(Words.t("Waiting for the buffer server key, in Settings"))
+            say(Words.t("Waiting for the server key, in Settings"))
         }
     }
 
@@ -2473,7 +2473,7 @@ extension AppModel {
         bufferAsked = nil
         await checkBuffer(saying: Words.t("Saved. "))
         // Accepted: a notification, not a line (1.0.4, David).
-        if bufferError == nil { notifier.post(Words.t("Buffer server key accepted"), kind: "key-buffer") }
+        if bufferError == nil { notifier.post(Words.t("Server key accepted"), kind: "key-buffer") }
     }
 
     public func removeBuffer() async {
@@ -2497,7 +2497,7 @@ extension AppModel {
     /// Every error now, one line each, for the red section of Settings.
     public var settingsErrors: [String] {
         [serviceError.map { Words.t("GPS tracks service: {0}", $0) },
-         bufferError.map { Words.t("Buffer server: {0}", $0) },
+         bufferError.map { Words.t("Server: {0}", $0) },
          sharedProblem.map { Words.t("Sync list: {0}", $0) }].compactMap { $0 }
     }
 
@@ -2505,7 +2505,7 @@ extension AppModel {
         guard let client = bufferClient else { bufferLine = ""; bufferError = nil; return }
         bufferBusy = true
         defer { bufferBusy = false }
-        if !prefix.isEmpty || showing { bufferLine = prefix + Words.t("Checking the buffer server") }
+        if !prefix.isEmpty || showing { bufferLine = prefix + Words.t("Checking the server") }
         do {
             let status = try await client.status()
             bufferWaiting = status.waiting

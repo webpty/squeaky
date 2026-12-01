@@ -20,9 +20,9 @@ public enum BufferError: LocalizedError, Equatable {
 
     public var errorDescription: String? {
         switch self {
-        case .notSetUp: return Words.t("The buffer server isn't set up.")
-        case .refusedKey: return Words.t("The buffer server doesn't know this key.")
-        case .unreachable(let why): return Words.t("The buffer server isn't answering: {0}", why)
+        case .notSetUp: return Words.t("The server isn't set up.")
+        case .refusedKey: return Words.t("The server doesn't know this key.")
+        case .unreachable(let why): return Words.t("The server isn't answering: {0}", why)
         case .answered(_, let why): return why
         }
     }
@@ -61,7 +61,7 @@ public struct BufferClient: Sendable {
         let code = (response as? HTTPURLResponse)?.statusCode ?? 0
         if code == 404 || code == 403 { throw BufferError.refusedKey }
         guard code == 200, let status = try? JSONDecoder().decode(BufferStatus.self, from: data) else {
-            throw BufferError.answered(code, Words.t("The buffer server gave an answer Squeaky doesn't understand."))
+            throw BufferError.answered(code, Words.t("The server gave an answer Squeaky doesn't understand."))
         }
         return status
     }
@@ -132,7 +132,7 @@ public struct BufferClient: Sendable {
     private static func problem(_ code: Int, _ data: Data) -> BufferError {
         if code == 404 || code == 403 { return .refusedKey }
         let said = (try? JSONDecoder().decode([String: String].self, from: data))?["error"]
-        return .answered(code, said ?? Words.t("The buffer server answered {0}.", code))
+        return .answered(code, said ?? Words.t("The server answered {0}.", code))
     }
 
     static func encoded(_ path: String) -> String {

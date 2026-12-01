@@ -96,10 +96,10 @@ public final class BufferUploads: NSObject, URLSessionDataDelegate, @unchecked S
         } else if code != 201 {
             let said = answer.flatMap { try? JSONDecoder().decode([String: String].self, from: $0) }?["error"]
             switch code {
-            case 404, 403: outcome = (Words.t("The buffer server doesn't know this key."), true)
-            case 422: outcome = (Words.t("It arrived at the buffer server different from the copy here."), true)
-            case 400, 411: outcome = (said ?? Words.t("The buffer server refused it."), false)
-            default: outcome = (said ?? Words.t("The buffer server answered {0}.", code), true)
+            case 404, 403: outcome = (Words.t("The server doesn't know this key."), true)
+            case 422: outcome = (Words.t("It arrived at the server different from the copy here."), true)
+            case 400, 411: outcome = (said ?? Words.t("The server refused it."), false)
+            default: outcome = (said ?? Words.t("The server answered {0}.", code), true)
             }
         }
         Task { @MainActor [weak self] in self?.onDone?(id, outcome, outcome == nil ? seconds : nil) }

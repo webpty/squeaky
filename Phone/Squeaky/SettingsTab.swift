@@ -101,7 +101,7 @@ struct SettingsTab: View {
                 }.cardRows()
                 // Photos go to the buffer server, the NAS fetches them; no direct
                 // access to the server (1.0.2, David).
-                Section(Words.t("Buffer server")) {
+                Section(Words.t("Server")) {
                     KeyRows(address: model.bufferKeySaved ? model.bufferAddress : nil,
                             saved: model.bufferKeySaved) { editing = .buffer }
                     StatusRow(text: model.bufferLine, busy: model.bufferBusy)

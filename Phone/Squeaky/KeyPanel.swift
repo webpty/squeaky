@@ -48,7 +48,7 @@ struct KeyPanel: View {
     @State private var confirmingRemove = false
     @FocusState private var typing: Bool
 
-    var title: String { kind == .service ? Words.t("GPS tracks service") : Words.t("Buffer server") }
+    var title: String { kind == .service ? Words.t("GPS tracks service") : Words.t("Server") }
     var saved: Bool { kind == .service ? model.serviceKeySaved : model.bufferKeySaved }
     var trimmedKey: String { key.trimmingCharacters(in: .whitespacesAndNewlines) }
     var trimmedAddress: String { address.trimmingCharacters(in: .whitespacesAndNewlines) }
