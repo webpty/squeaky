@@ -22,14 +22,6 @@ public enum PhotoText {
         ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
     }
 
-    /// "The Canon EOS R7's clock is 520 d 20 h 5 min behind. Set it in the
-    /// camera: Set time and date in camera, in the menu bar."
-    public static func clockNote(_ wrong: [(camera: Camera, offset: Int)]) -> String {
-        guard !wrong.isEmpty else { return "" }
-        let each = wrong.map { Words.t("The {0}'s clock is {1}.", $0.camera.model, OffsetText.describe($0.offset)) }
-        return each.joined(separator: " ") + Words.t(" Set it in the camera: Set time and date in camera, in the menu bar.")
-    }
-
     /// "1 h 25 min", "45 min", "2 d 3 h": a break between two photos.
     public static func gap(_ seconds: Int) -> String {
         let minutes = seconds / 60, hours = minutes / 60, days = hours / 24

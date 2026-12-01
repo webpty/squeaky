@@ -67,8 +67,3 @@ public struct TemperatureStoreFile: TemperatureStorePort {
     }
 }
 
-public enum TemperatureReader {
-    /// The temperature each photo's camera recorded, in degrees Celsius, by
-    /// file path. Canon writes it in its maker notes, which the card's fast
-    /// read skips, so only these photos are asked.
-}

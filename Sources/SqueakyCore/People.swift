@@ -72,9 +72,6 @@ public struct Camera: Codable, Identifiable, Equatable, Sendable {
         offsetSeconds = Int((readings.last?.offset ?? reading.offset).rounded())
     }
 
-    /// Ready for matching: both the zone and the offset are known.
-    public var isReady: Bool { zone != .notSet && offsetSeconds != nil }
-
     private enum CodingKeys: String, CodingKey { case id, personId, model, zone, zoneId, offsetSeconds, firmware, firmwareSeen, readings, offsetSet }
 
     public init(from decoder: Decoder) throws {
@@ -198,35 +195,3 @@ public struct PeopleStoreFile: PeopleStorePort {
     }
 }
 
-/// What a photo says about the camera that took it.
-public struct CameraReading: Equatable, Sendable {
-    public var model: String
-    /// The zone the camera wrote, such as "-05:00", or nil when it wrote none.
-    public var zone: String?
-
-    public init(model: String, zone: String?) {
-        self.model = model
-        self.zone = zone
-    }
-}
-
-public enum CameraReader {
-    /// Reads the model and the time zone from a photo. ExifTool when there is
-    /// one: the Mac's own reading misses the zone in Canon raw files.
-    public static func read(_ url: URL) -> CameraReading? {
-        if let d = try? NativeMetadata.read(url), let model = d.model { return CameraReading(model: model, zone: d.zone) }
-        return readWithImageIO(url)
-    }
-
-    static func readWithImageIO(_ url: URL) -> CameraReading? {
-        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-              let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] else { return nil }
-        let tiff = props[kCGImagePropertyTIFFDictionary] as? [CFString: Any] ?? [:]
-        let exif = props[kCGImagePropertyExifDictionary] as? [CFString: Any] ?? [:]
-        guard let model = (tiff[kCGImagePropertyTIFFModel] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
-              !model.isEmpty else { return nil }
-        let zone = (exif[kCGImagePropertyExifOffsetTimeOriginal] as? String)
-            ?? (exif[kCGImagePropertyExifOffsetTime] as? String)
-        return CameraReading(model: model, zone: zone?.isEmpty == false ? zone : nil)
-    }
-}

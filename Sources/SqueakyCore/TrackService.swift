@@ -8,10 +8,7 @@ public enum KeyRole: String, Codable, Sendable {
 public struct ServiceStatus: Codable, Equatable, Sendable {
     public struct Strava: Codable, Equatable, Sendable {
         public var connected: Bool
-        public var athlete: String?
         public var since: String
-        public var lastRun: Int?
-        public var lastResult: String?
     }
 
     public var role: KeyRole

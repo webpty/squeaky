@@ -15,12 +15,6 @@ public enum Screen: String, CaseIterable, Identifiable {
 
     public var id: String { rawValue }
 
-    /// The sidebar's pages, then, after a line, what used to be menus at the
-    /// top of the screen (David, 6 November 2026). Every one is a page of the
-    /// one window: no other windows ("i despise apps that have many windows").
-    public static let sidebar: [Screen] = [.photos, .queue, .history, .settings]
-    public static let tools: [Screen] = [.tracks, .clockDrift, .cameraClocks, .download]
-
     public var title: String {
         switch self {
         case .tracks: return "Tracks"
@@ -34,18 +28,6 @@ public enum Screen: String, CaseIterable, Identifiable {
         }
     }
 
-    public var symbol: String {
-        switch self {
-        case .tracks: return "map"
-        case .photos: return "photo.on.rectangle"
-        case .queue: return "arrow.up.circle"
-        case .history: return "clock.arrow.circlepath"
-        case .settings: return "gearshape"
-        case .clockDrift: return "clock.badge.exclamationmark"
-        case .cameraClocks: return "camera"
-        case .download: return "arrow.down.circle"
-        }
-    }
 }
 
 /// What a button could not do needs, offered beside the line that says so
@@ -80,8 +62,6 @@ public enum PhotosFix: Equatable {
 public final class AppModel: ObservableObject {
     @Published public var appearance = Appearance.system
     @Published public var screen = Screen.photos
-    /// The offset code, laid over the whole window.
-    @Published public var showingOffsetCode = false
 
     /// A page of the window. Camera clocks opens on the first camera.
     public func show(_ page: Screen) {
@@ -124,19 +104,8 @@ public final class AppModel: ObservableObject {
         }
     }
 
-    /// The address or key differs from what was saved.
-    public var serviceUnsaved: Bool {
-        ServiceFields(address: serviceAddress, key: serviceKey) != savedService
-    }
-
     /// A key has been saved for the track service (0.29.30).
     public var serviceKeySaved: Bool { !savedService.key.isEmpty }
-
-    /// The address and key put back as last saved: Change given up (0.29.30).
-    public func revertService() {
-        serviceAddress = savedService.address
-        serviceKey = savedService.key
-    }
 
     /// The track service forgotten: address and key cleared (0.29.30).
     public func removeService() async {
@@ -228,7 +197,6 @@ public final class AppModel: ObservableObject {
     /// How far reading the card has got.
     private var readProgress: (done: Int, total: Int)?
     @Published public private(set) var openOnCard = true
-    @Published public var cardsLine = ""
 
     // Dates and times, as chosen in Settings; until then, as the Mac.
     @Published public private(set) var dateOrder = DateOrder.system
@@ -249,13 +217,8 @@ public final class AppModel: ObservableObject {
     @Published public private(set) var results: [String: SaveResult] = [:] { didSet { keepListSoon() } }
     private var stopAsked = false
 
-    /// The Download menu's disk image being made.
-    /// The kind of Mac a disk image is being made for, while it is.
-    public var makingDownload: Bool { false }
     /// What became of the last disk image, on the Download page.
     @Published public private(set) var downloadLine = ""
-    /// The camera the "Set time and date in camera" window shows.
-    @Published public var cameraGuide = "r5m2"
 
     // Places and breaks in the card's list.
     /// What OpenStreetMap named each photo's spot, by row.
@@ -287,7 +250,6 @@ public final class AppModel: ObservableObject {
     @Published public var nasBackupAddress = ""
     @Published public var nasUser = ""
     @Published public var nasPassword = ""
-    @Published public var nasLine = ""
     @Published public private(set) var nasBusy = false
     /// The NAS as last saved: what sending uses, while the fields above may
     /// hold edits not saved yet.
@@ -312,9 +274,6 @@ public final class AppModel: ObservableObject {
     private var nasFields: NASFields {
         NASFields(address: nasAddress, backup: nasBackupAddress, user: nasUser, password: nasPassword)
     }
-
-    /// A field differs from what was saved.
-    public var nasUnsaved: Bool { nasFields != savedNAS }
 
     /// Photos that reached the NAS, and that were not sent, since the last
     /// notification: one notification per batch, never one per photo.
@@ -365,12 +324,9 @@ public final class AppModel: ObservableObject {
     /// Squeaky opened with photos waiting and the NAS did not answer.
     @Published public private(set) var nasAway = false
     public static let nasAwayText = Words.t("The NAS isn't answering. If you're away from home, turn on Tailscale; otherwise check the connection.")
-    private var checkingNAS = false
     /// The photos going up now; apart, so their progress redraws only the bar.
     public let meter = SendMeter()
     private let nasPort: NASPort?
-    private var ourMounts: [String: NASConnection] = [:]
-    private var cleanedFolders: Set<String> = []
     private var nextTry: Date?
     private var sendingNow = false
     /// When this run of sending began, and how many photos it has done: the pace for "about 20 min left".
@@ -579,12 +535,6 @@ public final class AppModel: ObservableObject {
         }
     }
 
-    public func setAppearance(_ mode: Appearance) {
-        appearance = mode
-        defaults.set(mode.rawValue, forKey: "appearance")
-        applyAppearance()
-    }
-
     /// Light, dark or the Mac's own, for every window. Set on the application
     /// itself: SwiftUI's colour scheme alone left the Mac's own colours behind.
     public func applyAppearance() {
@@ -619,33 +569,6 @@ public final class AppModel: ObservableObject {
         // A new install that took its settings from iCloud still wants this
         // Mac's own: the password, the key, the save folders.
         return serviceAddress.isEmpty && !book.people.contains { !($0.saveFolder ?? "").isEmpty }
-    }
-
-    public func finishSetup() {
-        defaults.set(true, forKey: "setupDone")
-        settingUp = false
-    }
-
-    /// Everyone, whose Mac this is first.
-    public var peopleOwnerFirst: [Person] {
-        guard let owner = macOwner, let i = book.people.firstIndex(where: { $0.id == owner }) else { return book.people }
-        var people = book.people
-        people.insert(people.remove(at: i), at: 0)
-        return people
-    }
-
-    /// What quitting now would cut off, for Command-Q to ask about; nil when nothing.
-    public func quitCutOff() -> String? {
-        var parts: [String] = []
-        if saving, let source {
-            let left = saveTotal - saveDone
-            parts.append(Words.t("{0} {1} on {2} {3} not saved yet. Reopening Squeaky and clicking Save photos carries on from there.", left.formatted(), left == 1 ? Words.t("photo") : Words.t("photos"), source.name, left == 1 ? Words.t("is") : Words.t("are")))
-        }
-        let going = queueEntries.filter { ($0.state == .waiting || $0.state == .sending) && NASFolder(book.person($0.personId)?.nasFolder) != nil }.count
-        if going > 0 {
-            parts.append(Words.t("{0} {1} uploading to the NAS. Reopening Squeaky will resume the upload.", going.formatted(), going == 1 ? Words.t("photo is") : Words.t("photos are")))
-        }
-        return parts.isEmpty ? nil : parts.joined(separator: " ")
     }
 
     /// At launch: show what this Mac has, then ask the service, and again every ten minutes.
@@ -711,10 +634,6 @@ public final class AppModel: ObservableObject {
     /// A stand-in track service, for the self-test: nothing goes online and
     /// no setting is written.
     private var serviceForTest: TrackServicePort?
-    public func useServiceForTest(_ service: TrackServicePort, role: KeyRole) {
-        serviceForTest = service
-        self.role = role
-    }
 
     // MARK: Settings
 
@@ -785,46 +704,6 @@ public final class AppModel: ObservableObject {
         }
     }
 
-    /// The track service is set up, so Strava can be connected through it.
-    public var hasService: Bool { service != nil }
-
-    /// Somebody has a NAS folder and the NAS card an address, so there is something to test.
-    public var canTestNAS: Bool {
-        book.people.contains { NASFolder($0.nasFolder) != nil } && (nasPort != nil || !nasFields.port.addresses.isEmpty)
-    }
-
-    public func connectStrava() async {
-        guard let service else {
-            settingsLine = ServiceError.notSetUp.localizedDescription
-            return
-        }
-        settingsBusy = true
-        defer { settingsBusy = false }
-        do {
-            let url = try await service.connectLink()
-            awaitingStrava = true
-            await UIApplication.shared.open(url)
-            settingsLine = Words.t("Approve on Strava in the browser.")
-        } catch {
-            settingsLine = error.localizedDescription
-        }
-    }
-
-    public func disconnectStrava() async {
-        guard let service else {
-            settingsLine = ServiceError.notSetUp.localizedDescription
-            return
-        }
-        settingsBusy = true
-        defer { settingsBusy = false }
-        do {
-            settingsLine = try await service.disconnect()
-            serviceStatus = try? await service.status()
-        } catch {
-            settingsLine = error.localizedDescription
-        }
-    }
-
     /// Back from the browser after approving on Strava: show the news.
     private func cameBack() {
         guard awaitingStrava else { return }
@@ -869,10 +748,6 @@ public final class AppModel: ObservableObject {
     // MARK: Photos
 
     private func startCards() {
-    }
-
-    public func setOpenOnCard(_ on: Bool) {
-        openOnCard = false
     }
 
     /// A card picked: first, whose is it.
@@ -1377,41 +1252,6 @@ public final class AppModel: ObservableObject {
         rematch()
     }
 
-    /// Settings opens on this camera's details, from the Photos page.
-    @Published public var cameraToEdit: UUID?
-
-    /// The fix offered beside the Photos line, taken.
-    public func take(_ fix: PhotosFix) {
-        switch fix {
-        case .chooseWhose:
-            if let source { askingWhose = source }
-        case .chooseFolder(let id):
-            _ = id
-        case .trackService, .cameras:
-            screen = .settings
-        case .camera(let id):
-            screen = .settings
-            cameraToEdit = id
-        case .openTailscale:
-            Tailscale.open()
-        }
-    }
-
-    /// "See photos on the map": dimmed when there is nothing to show
-    /// (0.26.0, David, 6 November 2026), so it only ever opens the map.
-    public func openMap() {
-        guard canMap else { return }
-        aligning = true
-    }
-
-    /// Something to show on the map: photos in the list, card in or out,
-    /// placed by their own location or by their time along the tracks.
-    public var canMap: Bool {
-        let shown = mappable
-        guard !shown.isEmpty else { return false }
-        return !tracks.isEmpty || shown.contains { $0.photo.hasLocation }
-    }
-
     /// Why Save photos is dimmed although there are photos to save, and the
     /// way to fix it: no save folder, or one that can't be found.
     public var saveBlock: (line: String, fix: PhotosFix)? {
@@ -1498,22 +1338,6 @@ public final class AppModel: ObservableObject {
         clearPlaces()
     }
 
-    /// The card gone as if taken out, for the self-test: scratch cards have no disk.
-    public func cardOutForTest() {
-        readingRound += 1
-        source = nil
-    }
-
-    /// Empties the Photos list once its card is out; the next card does it too.
-    public func clearPhotos() {
-        guard source == nil, !saving else { return }
-        rows = []
-        results = [:]
-        importPerson = nil
-        clearPlaces()
-        photosLine = ""
-    }
-
     /// The picture of a photo: from the card while it is in, else from the
     /// copy saved on this Mac; nil for a photo not saved once the card is out.
     public func pictureURL(_ row: ImportRow) -> URL? {
@@ -1540,8 +1364,6 @@ public final class AppModel: ObservableObject {
         source = nil
         photosLine = Words.t("{0} can come out.", card.name) + (done.map { " \($0)" } ?? "")
     }
-
-    public func eject(done: String? = nil) { letGo(done: done) }
 
     /// Whether a person's copies go to the server. On the phone, the photos
     /// from someone else's card stay on the phone (David, 15 November 2026).
@@ -1571,7 +1393,6 @@ public final class AppModel: ObservableObject {
             return KnownCard(id: id, name: names[id] ?? Words.t("Card"), personId: person)
         }.sorted { $0.name < $1.name }
     }
-
 
     /// Who a card belongs to, changed in Settings; the card in now is read again for them.
     public func setOwner(of card: String, to personId: UUID) {
@@ -1729,20 +1550,6 @@ public final class AppModel: ObservableObject {
             return (try? SidebarPhoto.keep(photo, at: file)) != nil
         }.value
         if kept, let image = PlatformImage.load(file) { sidebarImage = image }
-    }
-
-    /// A card whose cameras are all set is saved as soon as it is read. Off
-    /// only in the self-test, to name places before saving.
-    public var saveWhenReady = true
-
-    /// Every new photo's camera is on the list with its zone and offset set.
-    public var camerasReady: Bool {
-        guard let personId = importPerson else { return false }
-        let fresh = rows.filter { $0.status != .alreadyImported }
-        guard !fresh.isEmpty else { return false }
-        return fresh.allSatisfy { row in
-            row.photo.hasLocation || (row.photo.model.flatMap { book.camera(personId: personId, model: $0) }?.isReady ?? false)
-        }
     }
 
     static func isJPG(_ photo: ScannedPhoto) -> Bool {
@@ -1948,33 +1755,9 @@ public final class AppModel: ObservableObject {
         return problem
     }
 
-    public func setWithoutLocation(_ id: String, _ on: Bool) {
-        guard let i = rows.firstIndex(where: { $0.id == id }) else { return }
-        rows[i].withoutLocation = on
-    }
-
     // MARK: Dates and times
 
-    public func setDateOrder(_ order: DateOrder) {
-        dateOrder = order
-        defaults.set(order.rawValue, forKey: "dateOrder")
-        When.current = When(order: dateOrder, clock24: clock24)
-    }
-
-    public func setClock24(_ on: Bool) {
-        clock24 = on
-        defaults.set(on, forKey: "clock24")
-        When.current = When(order: dateOrder, clock24: clock24)
-    }
-
     // MARK: Matching
-
-    /// A clock out by this much or more is wrong, not drifting: the copies'
-    /// dates are corrected (a setting; David, 18 October 2026).
-    public func setClockFixMinutes(_ minutes: Int) {
-        clockFixMinutes = min(max(minutes, 1), 10_080)
-        defaults.set(clockFixMinutes, forKey: "clockFixMinutes")
-    }
 
     /// Seconds to move a photo's dates by: the camera's error, when its clock
     /// is out by at least the setting; else 0, and the photo's dates stay.
@@ -1982,26 +1765,6 @@ public final class AppModel: ObservableObject {
         guard let offset = photo.model.flatMap({ book.camera(personId: personId, model: $0) })?.offsetSeconds,
               abs(offset) >= clockFixMinutes * 60 else { return 0 }
         return -offset
-    }
-
-    /// The cameras on this card whose clocks are far out, and by how much.
-    public var wrongClocks: [(camera: Camera, offset: Int)] {
-        guard let personId = importPerson else { return [] }
-        var seen = Set<UUID>()
-        var out: [(Camera, Int)] = []
-        for row in rows {
-            guard let camera = row.photo.model.flatMap({ book.camera(personId: personId, model: $0) }), !seen.contains(camera.id),
-                  let offset = camera.offsetSeconds, abs(offset) >= clockFixMinutes * 60 else { continue }
-            seen.insert(camera.id)
-            out.append((camera, offset))
-        }
-        return out
-    }
-
-    public func setMaxGap(_ seconds: Int) {
-        maxGapSeconds = min(max(seconds, 60), 3600)
-        defaults.set(maxGapSeconds, forKey: "maxGapSeconds")
-        rematch()
     }
 
     /// The tracks' points, read again only when the tracks have changed.
@@ -2071,18 +1834,6 @@ public final class AppModel: ObservableObject {
     func noteLenses(_ photos: [ScannedPhoto], personId: UUID) {
         let next = Lenses.noting(photos, personId: personId, into: book.lenses)
         if next != book.lenses { store { $0.lenses = next } }
-    }
-
-    /// A lens's firmware version as typed in, kept with the day it was typed;
-    /// an empty one takes it away. The same version again changes nothing.
-    public func setFirmware(_ text: String, lens id: String) {
-        let version = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let i = book.lenses.firstIndex(where: { $0.id == id }),
-              book.lenses[i].firmware != (version.isEmpty ? nil : version) else { return }
-        store {
-            $0.lenses[i].firmware = version.isEmpty ? nil : version
-            $0.lenses[i].firmwareSet = version.isEmpty ? nil : Date()
-        }
     }
 
     // MARK: Places and breaks
@@ -2158,21 +1909,6 @@ public final class AppModel: ObservableObject {
         if let given = givenPlaces[row.id] { return given }
         if case .found(let name)? = foundPlaces[row.id] { return name }
         return nil
-    }
-
-    /// "Name place": that name for those photos' folder, over OpenStreetMap's.
-    /// An empty name gives them OpenStreetMap's back.
-    public func givePlace(_ name: String, to ids: Set<String>) {
-        let clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        var given = givenPlaces
-        for id in ids { given[id] = clean.isEmpty ? nil : clean }
-        givenPlaces = given
-    }
-
-    public func setBreakMinutes(_ minutes: Int) {
-        breakMinutes = min(max(minutes, 1), 600)
-        defaults.set(breakMinutes, forKey: "breakMinutes")
-        refreshBreaks()
     }
 
     private func refreshBreaks() {
@@ -2281,18 +2017,6 @@ public final class AppModel: ObservableObject {
             : Words.t("{0} of {1} photos from {2} now have their location.", done.placed, done.tried, track.name)
     }
 
-    /// The photos the map can show: those with a location of their own, and
-    /// those whose camera is known with its zone, placed by their time.
-    public var mappable: [ImportRow] {
-        guard let personId = importPerson else { return [] }
-        return rows.filter { row in
-            if row.photo.hasLocation, row.photo.ownLat != nil, row.photo.ownLon != nil { return true }
-            guard row.photo.taken != nil, let model = row.photo.model,
-                  let camera = book.camera(personId: personId, model: model) else { return false }
-            return camera.zone != .notSet
-        }
-    }
-
     // MARK: The NAS
 
     /// "2027.01.12/IMG_0001.jpg": a saved copy's place under its person's folder.
@@ -2325,81 +2049,14 @@ public final class AppModel: ObservableObject {
         }
     }
 
-    /// Where a copy saved on this Mac stands with the NAS.
-    public func queueEntry(for path: String) -> QueueEntry? {
-        queueIndex[path]
-    }
-
     /// Sending uses the NAS as last saved.
     private var nas: NASPort { nasPort ?? savedNAS.port }
 
     // MARK: The list of photos saved, on the server (0.29.0, David, 16 November 2026)
 
-    /// This Mac or phone, for its own list on the server.
-    var deviceId: String {
-        if let id = defaults.string(forKey: "deviceId") { return id }
-        let id = "iphone-" + UUID().uuidString
-        defaults.set(id, forKey: "deviceId")
-        return id
-    }
-
-    /// The person's folder on the server, open; nil when it has none or cannot be had.
-    private func serverFolder(_ personId: UUID) async -> URL? {
-        try? await openServerFolder(personId).get()
-    }
-
-    /// The person's folder on the server, or why not, in words to show
-    /// (0.29.11, David: "dont fail silently").
-    private func openServerFolder(_ personId: UUID) async -> Result<URL, NASError> {
-        guard goesToServer(personId), let place = NASFolder(book.person(personId)?.nasFolder) else {
-            return .failure(.failed(Words.t("No NAS folder chosen.")))
-        }
-        // Known not to answer just now: no wait for it while a card is read.
-        guard nasReach != .unreachable else { return .failure(.offline(Words.t("The NAS isn't answering."))) }
-        let port = nas
-        let outcome = await withTaskGroup(of: Result<NASConnection, NASError>?.self) { group in
-            group.addTask {
-                do {
-                    return .success(try await port.connect(share: place.share))
-                } catch {
-                    return .failure(error as? NASError ?? .failed(error.localizedDescription))
-                }
-            }
-            group.addTask { try? await Task.sleep(for: .seconds(15)); return nil }
-            let first = await group.next() ?? nil
-            group.cancelAll()
-            return first ?? .failure(.offline(Words.t("No answer from the NAS within 15 seconds.")))
-        }
-        switch outcome {
-        case .success(let connection):
-            if connection.ours { ourMounts[connection.folder.path] = connection }
-            return .success(place.folder(in: connection.folder))
-        case .failure(let why):
-            return .failure(why)
-        }
-    }
-
     /// Why the list of photos already saved could not be read for the card now
     /// read; shown before saving, since photos saved elsewhere may then be saved again.
     @Published public private(set) var savedListProblem: String?
-
-    /// Said on the sync line: "Sync file not saved:" and why.
-    private func syncFailed(_ why: String) {
-        sharedProblem = why
-    }
-
-    /// The photos any device saved for this person, as listed on the server.
-    public func serverHistory(_ personId: UUID) async -> [HistoryEntry] {
-        if let problem = await syncThroughBuffer(personId) { syncFailed(problem) }
-        return loadServerCopy(personId)?.entries ?? []
-    }
-
-
-    /// This device's list of photos saved for a person, put on the server.
-    public func publishHistory(_ personId: UUID) async {
-        await shareWithServer()
-    }
-
 
     /// Everyone's lists, as Squeaky opens: the photos saved before this
     /// version count on the other devices straight away.
@@ -2431,7 +2088,6 @@ public final class AppModel: ObservableObject {
             UserDefaults.standard.set(lastSave.count, forKey: "lastSaveCount")
         }
     }
-
 
     private var sharing = false
 
@@ -2492,13 +2148,6 @@ public final class AppModel: ObservableObject {
     /// This device's cameras for a person, with their offsets, put on the server.
     public func publishCameras(_ personId: UUID) async {
         await shareWithServer()
-    }
-
-
-    /// Offsets set more recently on another device taken here; a camera
-    /// another device knows and this one not yet, added.
-    public func pullCameras(_ personId: UUID) async {
-        _ = await syncThroughBuffer(personId)
     }
 
     // MARK: The server's sync files, kept here (0.29.12, David: "whats the point of having
@@ -2600,12 +2249,6 @@ public final class AppModel: ObservableObject {
         return (try? Data(contentsOf: copyFile(personId))).flatMap { try? decoder.decode(ServerCopy.self, from: $0) }
     }
 
-    /// Both sync files read in one visit, kept here, the offsets taken; nil
-    /// when all went well, else why not.
-    func refreshServerCopy(_ personId: UUID, folder: URL) async -> String? {
-        await readAndKeep(personId, folder: folder).0
-    }
-
     /// The person whose list the sync line reports: the phone's, or this Mac's owner, or the first.
     var linePerson: UUID? {
         macOwner ?? book.people.first(where: { goesToServer($0.id) && NASFolder($0.nasFolder) != nil })?.id
@@ -2614,31 +2257,6 @@ public final class AppModel: ObservableObject {
     static var deviceKind: String {
         return "iphone"
     }
-
-    /// The person's list read in one visit, within 30 seconds, kept here, the
-    /// offsets taken; why not, when it could not be read.
-    func readAndKeep(_ personId: UUID, folder: URL) async -> (String?, ServerList.Shared?) {
-        syncActivity = Words.t("Reading the sync list")
-        let shared = await withTaskGroup(of: ServerList.Shared?.self) { group in
-            group.addTask { await Task.detached { ServerList.readShared(from: folder) }.value }
-            group.addTask { try? await Task.sleep(for: .seconds(30)); return nil }
-            let first = await group.next() ?? nil
-            group.cancelAll()
-            return first
-        }
-        syncActivity = nil
-        guard let shared else { return (Words.t("reading the sync files took more than 30 seconds: {0}", ServerList.folderName), nil) }
-        // Added to what is kept here, never in place of it: the buffer server's
-        // list may know photos the NAS has not heard of yet (0.31.8).
-        let copy = keepServerCopy(personId, entries: shared.allEntries, cameras: shared.allCameras)
-        applyCameras(copy.cameras, personId: personId)
-        if personId == linePerson, let saved = shared.saved {
-            lastSave = ServerList.LastSave(byPhone: saved.updatedBy == "iphone", at: saved.updatedAt, count: saved.entries.count)
-            sharedProblem = nil
-        }
-        return (shared.problem.map { Words.t("the other devices' sync files couldn't be read:") + " " + $0 }, shared)
-    }
-
 
     /// Offsets set more recently on another device taken here; a camera
     /// another device knows and this one not yet, added.
@@ -2664,57 +2282,6 @@ public final class AppModel: ObservableObject {
         guard taken else { return }
         store { $0 = next }
         rematch()
-    }
-
-
-    /// Saves the NAS settings, says so at once, then what the NAS answers.
-    public func saveNAS() async {
-        let fields = nasFields
-        do {
-            // The service key as last saved goes with it, never an edit not saved yet.
-            try writeSecrets(serviceKey: savedService.key, nasPassword: fields.password)
-        } catch {
-            nasLine = error.localizedDescription
-            return
-        }
-        defaults.set(fields.address, forKey: "nasAddress")
-        defaults.set(fields.backup, forKey: "nasBackupAddress")
-        defaults.set(fields.user, forKey: "nasUser")
-        savedNAS = fields
-        // New settings are tried now, not at the next minute.
-        nextTry = nil
-        await testNAS(saying: Words.t("Saved. "))
-    }
-
-    /// Opens the shared folder of every NAS folder in People with the settings
-    /// on screen, saved or not, and says how it went.
-    public func testNAS(saying prefix: String = "") async {
-        let shares = Set(book.people.compactMap { NASFolder($0.nasFolder)?.share }).sorted()
-        guard !shares.isEmpty else {
-            nasLine = prefix + Words.t("Nobody has a NAS folder yet. Choose one in People.")
-            return
-        }
-        nasBusy = true
-        defer { nasBusy = false }
-        nasLine = prefix + Words.t("Checking the NAS")
-        let port = nasPort ?? nasFields.port
-        var lines: [String] = []
-        var answered = false
-        for share in shares {
-            do {
-                let connection = try await port.connect(share: share)
-                if connection.ours { ourMounts[connection.folder.path] = connection }
-                nasReach = .through(connection.address)
-                answered = true
-                let host = Self.host(connection.address)
-                lines.append(shares.count == 1 ? Words.t("Connected through {0}.", host) : Words.t("{0}: connected through {1}.", share, host))
-            } catch {
-                nasReach = .unreachable
-                lines.append((shares.count == 1 ? "" : "\(share): ") + error.localizedDescription)
-            }
-        }
-        nasLine = prefix + lines.joined(separator: " ")
-        if answered { nextTry = nil }
     }
 
     /// "19 photos are on the NAS." or "17 photos are on the NAS. 2 were not sent."
@@ -2759,16 +2326,6 @@ public final class AppModel: ObservableObject {
         }
     }
 
-    public func setSendAtOnce(_ count: Int) {
-        sendAtOnce = min(max(count, 1), 6)
-        defaults.set(sendAtOnce, forKey: "sendAtOnce")
-    }
-
-
-    static var deviceName: String {
-        return UIDevice.current.name
-    }
-
     /// The phone's one person (David, 15 November 2026): made the first time,
     /// changed after; anyone else on the phone, and their cameras, removed.
     public func setPhonePerson(name: String) {
@@ -2798,30 +2355,6 @@ public final class AppModel: ObservableObject {
             save(Camera(personId: personId, model: model, zone: .fromPhoto))
         }
     }
-
-    /// No NAS folder any more: sending waits until one is chosen.
-    public func forgetNASFolder() async {
-        PhoneFolders.forget(PhoneFolders.nasKey)
-        nasLine = ""
-        await checkNAS()
-    }
-
-    /// The NAS folder chosen in Settings on the phone: tried at once.
-    public func useNASFolder() async {
-        nextTry = nil
-        await testNAS()
-        await checkNAS()
-    }
-
-
-    public func setKeepOnMac(_ keep: KeepOnMac) {
-        keepOnMac = keep
-        defaults.set(keep.rawValue, forKey: "keepOnMac")
-        tidyMac()
-    }
-
-    /// Space freed on this Mac by removing copies that are on the NAS.
-    public var freedOnMac: Int64 { sentRecords.compactMap(\.freed).reduce(0, +) }
 
     /// "2026.10.29/IMG_0001_2.jpg": where a sent photo landed under its person's folder.
     static func landed(_ e: QueueEntry) -> String {
@@ -2961,88 +2494,6 @@ public final class AppModel: ObservableObject {
         return sendSpeeds.rating(of: speed)
     }
 
-    /// One photo up to the NAS, and the queue told how it went. True when the
-    /// NAS is full.
-    private func sendOne(_ entry: QueueEntry, as name: String, into place: NASFolder, on connection: NASConnection) async -> Bool {
-        let day = (entry.relativePath as NSString).deletingLastPathComponent
-        var folder = place.folder(in: connection.folder)
-        if !day.isEmpty { folder.appendPathComponent(day, isDirectory: true) }
-        let clean = cleanedFolders.insert(folder.path).inserted
-        let local = URL(fileURLWithPath: entry.localPath)
-        let engine = self.engine, update = entry.update, meter = self.meter, id = entry.id
-        let clock = StepClock()
-        let before = SentRecord.stamp(entry.localPath)
-        // On a thread of its own: a connection that hangs must not hold up
-        // the threads the rest of Squeaky runs on.
-        let outcome: Result<SendOutcome, NASError> = await withCheckedContinuation { done in
-            DispatchQueue.global(qos: .utility).async {
-                do {
-                    done.resume(returning: .success(try NASSender.send(local, as: name, into: folder, update: update,
-                                                                       clean: clean, engine: engine) { step in
-                        clock.saw(step)
-                        Task { @MainActor [weak self] in
-                            meter.show(step, for: id)
-                            self?.sayGoing()
-                            self?.refreshWork()
-                        }
-                    }))
-                } catch {
-                    done.resume(returning: .failure(error as? NASError ?? .failed(error.localizedDescription)))
-                }
-            }
-        }
-        let fullSize = size(of: entry)
-        meter.end(id)
-        entrySizes[id] = nil
-        switch outcome {
-        case .success(let result):
-            batchSent += 1
-            // Only a photo that went through every step times them.
-            if case .alreadyThere = result {} else if let seconds = clock.seconds() {
-                stepTimes.add(seconds, for: connection.address)
-                onPhotoTimed?(name, Int64(before?.size ?? fullSize), seconds)
-                if let data = try? JSONEncoder().encode(stepTimes) { defaults.set(data, forKey: "stepTimes") }
-                sendSpeeds.add(bytes: before?.size ?? fullSize, seconds: seconds.reduce(0, +), for: connection.address)
-                if let data = try? JSONEncoder().encode(sendSpeeds) { defaults.set(data, forKey: "sendSpeeds") }
-            }
-            let landed = result.url.lastPathComponent
-            if let before {
-                var done = entry
-                done.sentAs = landed == name ? nil : landed
-                let record = SentRecord(personId: entry.personId, localPath: entry.localPath, nasPath: Self.landed(done),
-                                        sent: Date(), size: before.size, modified: before.modified)
-                try? sentLog.add([record])
-                sentRecords.append(record)
-                sentSinceTidy = true
-            }
-            changeEntry(id) { e in
-                e.state = .sent
-                e.sent = Date()
-                e.sentAs = landed == name ? nil : landed
-                e.reason = nil
-                e.notBefore = nil
-            }
-        case .failure(.offline(let why)):
-            // It rests a little longer after each break, so the others go first.
-            changeEntry(id) { e in
-                e.state = .waiting
-                e.tries += 1
-                e.reason = why
-                e.notBefore = Date().addingTimeInterval(Double(min(e.tries, 10)) * 60)
-            }
-        case .failure(.full):
-            changeEntry(id) { $0.state = .waiting }
-            return true
-        case .failure(.failed(let why)):
-            batchFailed += 1
-            changeEntry(id) { e in
-                e.state = .failed
-                e.reason = why
-            }
-        }
-        return false
-    }
-
     /// "about 20 min" of sending left: the bytes still to go, what is left of
     /// the photos going up included, at the recent pace through this address.
     /// Nil before a photo has been timed through it.
@@ -3123,16 +2574,6 @@ public final class AppModel: ObservableObject {
         return parts.joined(separator: " ")
     }
 
-    /// Shared folders Squeaky opened, closed again once nothing is waiting.
-    private func closeOurMounts() async {
-        // Never while the lists are being written into one of them.
-        guard !ourMounts.isEmpty, !sharing else { return }
-        let open = Array(ourMounts.values)
-        ourMounts = [:]
-        cleanedFolders = []
-        for connection in open { await nas.disconnect(connection) }
-    }
-
     // MARK: Download
 
     /// The Download menu: a disk image of this Squeaky, made now, put in the
@@ -3141,11 +2582,6 @@ public final class AppModel: ObservableObject {
     /// shown in Finder. What became of it is said on the Download page.
 
     // MARK: History
-
-    public func showHistory(_ personId: UUID?) {
-        historyPerson = personId
-        historyEntries = personId.flatMap { try? history.load($0) } ?? []
-    }
 
     // MARK: Tracks
 
@@ -3306,11 +2742,6 @@ public final class AppModel: ObservableObject {
         }
     }
 
-    /// Shows what the library holds, without asking the service.
-    public func showLibrary() async {
-        tracks = await library.listed()
-    }
-
     /// Import from the Tracks menu: the Mac's own file window, GPX and FIT only.
 
     public func importFiles(_ urls: [URL]) async {
@@ -3345,7 +2776,6 @@ public final class AppModel: ObservableObject {
     }
 }
 
-
 // MARK: The buffer server (0.30.0, David, 17 November 2026)
 
 extension AppModel {
@@ -3353,14 +2783,6 @@ extension AppModel {
 
     /// A key has been saved for the buffer server.
     public var bufferKeySaved: Bool { !savedBuffer.key.isEmpty }
-
-    /// The address or key differs from what was saved.
-    public var bufferUnsaved: Bool { ServiceFields(address: bufferAddress, key: bufferKey) != savedBuffer }
-
-    public func revertBuffer() {
-        bufferAddress = savedBuffer.address
-        bufferKey = savedBuffer.key
-    }
 
     public func saveBuffer() async {
         let fields = ServiceFields(address: bufferAddress, key: bufferKey)
@@ -3418,35 +2840,6 @@ extension AppModel {
         } catch {
             bufferLine = ""
             bufferError = error.localizedDescription
-        }
-    }
-
-    /// Through the buffer server when one is set up and this device is away
-    /// from home; asked at most once a minute. The buffer server not
-    /// answering: straight to the NAS, as before.
-    func useBuffer() async -> Bool {
-        guard let client = bufferClient else {
-            if sendRoute == .buffer { sendRoute = nil }
-            return false
-        }
-        let waiting = queueEntries.contains { ($0.state == .waiting || $0.state == .sending) && !$0.held }
-        // No server folder chosen on this phone yet: the NAS can't be reached
-        // straight, so always through the buffer server (0.30.4, David).
-        if !PhoneFolders.isChosen(PhoneFolders.nasKey) { return true }
-        if let asked = bufferAsked, Date().timeIntervalSince(asked.at) < 60 {
-            if let atHome = asked.atHome { return !atHome }
-            return false
-        }
-        // Nothing to send and nothing on its way: no need to ask.
-        guard waiting || meter.count > 0 else { return sendRoute == .buffer }
-        do {
-            let status = try await client.status()
-            bufferWaiting = status.waiting
-            bufferAsked = (Date(), status.atHome)
-            return !status.atHome
-        } catch {
-            bufferAsked = (Date(), nil)
-            return false
         }
     }
 

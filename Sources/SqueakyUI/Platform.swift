@@ -125,7 +125,6 @@ public enum PhoneFolders {
     public static let othersId = UUID(uuidString: "0BE5A1D0-0000-4000-8000-000000000001")!
 
     public static let nasKey = "nasBookmark"
-    public static let cloudKey = "cloudBookmark"
 
     /// Keeps a folder chosen in the Files list, for use after a restart.
     public static func remember(_ url: URL, as key: String) throws {
@@ -190,38 +189,6 @@ public enum PhoneFolders {
         UserDefaults.standard.string(forKey: key + "Path")
     }
 
-    /// Works the path out, off the main thread, and saves it; or why it cannot
-    /// be: the folder gone, the server not answering, or no answer in 15 s.
-    public static func savePath(_ key: String) async -> Result<String, Error> {
-        let found = await withTaskGroup(of: Result<String, Error>?.self) { group in
-            group.addTask {
-                await Task.detached { () -> Result<String, Error> in
-                    do {
-                        let url = try PhoneFolders.open(key)
-                        do {
-                            _ = try FileManager.default.contentsOfDirectory(atPath: url.path)
-                        } catch {
-                            return .failure(NASError.offline(Words.t("The NAS isn't answering. Check that the Files app is still connected to it.")
-                                                             + " " + error.localizedDescription))
-                        }
-                        guard let path = PhoneFolders.path(key), !path.isEmpty else {
-                            return .failure(NASError.failed(Words.t("The folder's name can't be read:") + " " + url.path))
-                        }
-                        return .success(path)
-                    } catch {
-                        return .failure(error)
-                    }
-                }.value
-            }
-            group.addTask { try? await Task.sleep(for: .seconds(15)); return nil }
-            let first = await group.next() ?? nil
-            group.cancelAll()
-            return first ?? .failure(NASError.offline(Words.t("No answer from the NAS within 15 seconds.")))
-        }
-        if case .success(let path) = found { UserDefaults.standard.set(path, forKey: key + "Path") }
-        return found
-    }
-
     /// Whether a folder is kept under `key`, without opening it.
     public static func isChosen(_ key: String) -> Bool {
         UserDefaults.standard.data(forKey: key) != nil
@@ -253,38 +220,6 @@ public enum PhoneFolders {
         (try? url.resourceValues(forKeys: [.localizedNameKey]).localizedName) ?? url.lastPathComponent
     }
 
-    /// Squeaky's folder in iCloud Drive, as chosen in Settings.
-    public static func cloud() -> URL? { folder(cloudKey) }
-
-    /// Every file in a folder in iCloud Drive brought onto the phone, so it
-    /// can be read; waits up to a minute for those still coming.
-    public static func bringDown(_ folder: URL) {
-        let fm = FileManager.default
-        let keys: [URLResourceKey] = [.isRegularFileKey, .ubiquitousItemDownloadingStatusKey]
-        guard let walker = fm.enumerator(at: folder, includingPropertiesForKeys: keys) else { return }
-        var files: [URL] = []
-        for case let url as URL in walker {
-            var file = url
-            // An older iCloud Drive shows a file not on the phone as ".name.icloud".
-            let name = url.lastPathComponent
-            if name.hasPrefix("."), name.hasSuffix(".icloud") {
-                file = url.deletingLastPathComponent().appendingPathComponent(String(name.dropFirst().dropLast(7)))
-            } else if (try? url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) != true {
-                continue
-            }
-            try? fm.startDownloadingUbiquitousItem(at: file)
-            files.append(file)
-        }
-        let coordinator = NSFileCoordinator()
-        let until = Date().addingTimeInterval(60)
-        for file in files {
-            // A coordinated read waits for the file to arrive.
-            var error: NSError?
-            coordinator.coordinate(readingItemAt: file, options: [], error: &error) { _ in }
-            while Date() < until, !fm.fileExists(atPath: file.path) { Thread.sleep(forTimeInterval: 0.2) }
-        }
-    }
-
     /// A card let go of: Squeaky stops reading it.
     public static func release(_ url: URL) {
         url.stopAccessingSecurityScopedResource()
@@ -312,12 +247,6 @@ public struct NASThroughFiles: NASPort {
     public static let share = "server"
 
     public init() {}
-
-    /// The chosen folder's name stands for the address; none chosen, none.
-    public var addresses: [String] {
-        // Never opens the folder: asked on the main thread, and the NAS may be slow to answer.
-        PhoneFolders.isChosen(PhoneFolders.nasKey) ? [PhoneFolders.savedPath(PhoneFolders.nasKey) ?? NASThroughFiles.share] : []
-    }
 
     public func connect(share: String) async throws -> NASConnection {
         let chosen: URL

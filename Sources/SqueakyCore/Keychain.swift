@@ -30,16 +30,6 @@ public struct Keychain: SecretStorePort {
          kSecAttrAccount as String: account]
     }
 
-    /// The accounts kept under this service, by name: no secret is read.
-    public func accounts() -> [String] {
-        var q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service]
-        q[kSecReturnAttributes as String] = true
-        q[kSecMatchLimit as String] = kSecMatchLimitAll
-        var out: AnyObject?
-        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let list = out as? [[String: Any]] else { return [] }
-        return list.compactMap { $0[kSecAttrAccount as String] as? String }
-    }
-
     public func read(_ account: String) -> String? {
         var q = query(account)
         q[kSecReturnData as String] = true

@@ -211,28 +211,6 @@ struct PhoneRoot: View {
     static let remindedKey = "mobileDataReminded"
 }
 
-/// Three dots rising in turn while something is waited for.
-struct LoaderDots: View {
-    var body: some View {
-        TimelineView(.animation) { context in
-            let t = context.date.timeIntervalSinceReferenceDate
-            HStack(spacing: 6) {
-                ForEach(0..<3) { i in
-                    let phase = (t * 2.4 - Double(i) * 0.35).truncatingRemainder(dividingBy: 2.4)
-                    let lift = phase < 1 ? sin(phase * .pi) : 0
-                    Circle()
-                        .fill(Color.secondary)
-                        .frame(width: 8, height: 8)
-                        .offset(y: -6 * lift)
-                        .opacity(0.4 + 0.6 * lift)
-                }
-            }
-            .frame(height: 20)
-        }
-    }
-}
-
-
 /// A line that says what is going on, with a spinner while it is.
 struct StatusRow: View {
     let text: String
@@ -406,7 +384,6 @@ final class NetworkWatch {
         self.monitor = monitor
     }
 }
-
 
 /// A tap outside a text field closes the keyboard, anywhere in the app (0.29.36). A tap inside
 /// one is left alone, so the field keeps the keyboard and shows Paste. Taps still reach buttons.

@@ -8,7 +8,6 @@ public struct BufferStatus: Decodable, Equatable, Sendable {
     public var role: String
     public var name: String
     public var waiting: Int
-    public var waitingBytes: Int64
     /// This device is on the home's connection: the NAS fetches from the same address.
     public var atHome: Bool
 }

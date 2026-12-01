@@ -52,29 +52,6 @@ public struct StepTimes: Codable, Equatable, Sendable {
     }
 }
 
-/// Times one photo's steps as they are reported, on whatever thread sends it.
-public final class StepClock: @unchecked Sendable {
-    private let lock = NSLock()
-    private var began: [Date?] = [nil, nil, nil, nil]
-
-    public init() {}
-
-    public func saw(_ step: SendStep) {
-        lock.withLock {
-            if began[step.index] == nil { began[step.index] = Date() }
-        }
-    }
-
-    /// Seconds for each step, ending now; nil unless all four were seen.
-    public func seconds(endedAt end: Date = Date()) -> [Double]? {
-        lock.withLock {
-            let starts = began.compactMap { $0 }
-            guard starts.count == 4 else { return nil }
-            return (0..<4).map { i in (i == 3 ? end : starts[i + 1]).timeIntervalSince(starts[i]) }
-        }
-    }
-}
-
 /// How fast whole photos went up to the NAS, kept for each address and
 /// between launches, so the time left shows from the start and survives a
 /// break (David, 5 November 2026: it "easily loses the estimation").

@@ -62,7 +62,6 @@ public struct Saver: Sendable {
     /// The person's save folder.
     public let folder: URL
 
-
     public init(engine: PhotoEngine, folder: URL) {
         self.engine = engine
         self.folder = folder
@@ -95,19 +94,6 @@ public struct Saver: Sendable {
         let day = dayFolder(photo, shift: shift)
         guard let place = cleanPlace(place) else { return day }
         return "\(day) \(place)"
-    }
-
-    /// Every date the camera wrote into a photo, moved by `seconds`: the EXIF
-    /// dates, any XMP ones, and a raw file's container dates. The time zone
-    /// fields are left as they are. Empty for no move.
-    public static func shiftArguments(_ seconds: Int) -> [String] {
-        guard seconds != 0 else { return [] }
-        let sign = seconds < 0 ? "-" : "+"
-        let a = abs(seconds)
-        let value = "0:0:\(a / 86_400) \(a % 86_400 / 3600):\(a % 3600 / 60):\(a % 60)"
-        return ["AllDates", "XMP-xmp:CreateDate", "XMP-xmp:ModifyDate", "XMP-exif:DateTimeOriginal", "XMP-photoshop:DateCreated",
-                "QuickTime:CreateDate", "QuickTime:ModifyDate", "QuickTime:TrackCreateDate", "QuickTime:TrackModifyDate",
-                "QuickTime:MediaCreateDate", "QuickTime:MediaModifyDate"].map { "-\($0)\(sign)=\(value)" }
     }
 
     /// For the self-test.
@@ -276,35 +262,6 @@ public struct Saver: Sendable {
     /// for how the position was found (David, 17 October 2026).
     public static let processingMethod = "GPS coordinates added by Squeaky.app"
 
-    /// What ExifTool is told: every tag named in the EXIF GPS block (left to
-    /// choose, ExifTool also writes XMP into a CR3 with no S or W), any old
-    /// location cleared first, and nothing else touched.
-    public static func gpsArguments(_ p: Position) -> [String] {
-        let utc = TimeZone(secondsFromGMT: 0)!
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = utc
-        let c = calendar.dateComponents([.year, .month, .day, .hour, .minute, .second, .nanosecond], from: p.moment)
-        // Hundredths, cut rather than rounded, so 59.996 never becomes 60.00.
-        let seconds = ((Double(c.second ?? 0) + Double(c.nanosecond ?? 0) / 1e9) * 100).rounded(.down) / 100
-        var args = [
-            "-q", "-q", "-m", "-overwrite_original", "-P",
-            "-GPS:all=", "-XMP-exif:GPS*=",
-            "-GPS:GPSVersionID=2.3.0.0",
-            "-GPS:GPSLatitude=\(String(format: "%.7f", abs(p.lat)))", "-GPS:GPSLatitudeRef=\(p.lat < 0 ? "S" : "N")",
-            "-GPS:GPSLongitude=\(String(format: "%.7f", abs(p.lon)))", "-GPS:GPSLongitudeRef=\(p.lon < 0 ? "W" : "E")",
-            "-GPS:GPSDateStamp=\(String(format: "%04d:%02d:%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0))",
-            "-GPS:GPSTimeStamp=\(String(format: "%02d:%02d:%05.2f", c.hour ?? 0, c.minute ?? 0, seconds))",
-            "-GPS:GPSMapDatum=WGS-84",
-            "-GPS:GPSProcessingMethod=\(processingMethod)",
-        ]
-        if let alt = p.alt {
-            // The flag as a number (#): written plain, ExifTool reads "1" as a
-            // word and leaves the photo above sea level.
-            args += ["-GPS:GPSAltitude=\(String(format: "%.2f", abs(alt)))", "-GPS:GPSAltitudeRef#=\(alt < 0 ? 1 : 0)"]
-        }
-        return args
-    }
-
     // MARK: Checks
 
     public static func sha256(_ url: URL) -> String? {
@@ -321,28 +278,6 @@ public struct Saver: Sendable {
     public func check(copy: URL, original: URL, position: Position?, shift: Int = 0) -> String? {
         if PhotoKinds.isVideo(copy) { return NativeMetadata.check(copy: copy, original: original, position: position, shift: shift) }
         return NativeMetadata.check(copy: copy, original: original, position: position, shift: shift)
-    }
-
-    /// Tags that differ, leaving out the location itself, the file system's
-    /// own entries, ExifTool's notes, offsets that move as metadata grows,
-    /// and the dates when they were corrected.
-    static func otherDetailsChanged(_ a: [String: Any], _ b: [String: Any], datesMoved: Bool = false) -> [String] {
-        func ignored(_ key: String) -> Bool {
-            let group = key.split(separator: ":").first.map(String.init) ?? ""
-            let tag = key.split(separator: ":").last.map(String.init) ?? key
-            if datesMoved, tag.contains("Date") { return true }
-            if ["GPS", "System", "File", "ExifTool", "SourceFile"].contains(group) || key == "SourceFile" { return true }
-            if group == "Composite", tag.hasPrefix("GPS") || tag == "ImageSize" || tag == "ImageDataHash" { return true }
-            if group.hasPrefix("XMP"), tag.hasPrefix("GPS") || tag == "XMPToolkit" { return true }
-            for part in ["Offset", "Start", "Length", "ByteCount", "MediaDataSize", "Size"] where tag.contains(part) { return true }
-            return false
-        }
-        var keys = Set(a.keys).union(b.keys)
-        keys = keys.filter { !ignored($0) }
-        return keys.filter { key in
-            let x = a[key].map { "\($0)" }, y = b[key].map { "\($0)" }
-            return x != y
-        }.sorted()
     }
 
     /// Two files carry the same GPS position, or neither has one.

@@ -11,25 +11,6 @@ public enum ServerList {
     /// absent there and the Mac's list was never read.
     /// "~Squeaky" (0.29.24, David): the tilde keeps it at the top of the folder's list.
     public static let folderName = "~Squeaky"
-    /// The names it had before: hidden ".geotag", then "~Geotag" until the
-    /// app became Squeaky (0.34.0, David).
-    static let oldFolderNames = [".geotag", "~Geotag"]
-
-    /// Once per folder: the files of the old folders moved to "~Squeaky".
-    public static func moveFromHidden(in personFolder: URL) {
-        let fm = FileManager.default
-        let new = personFolder.appendingPathComponent(folderName, isDirectory: true)
-        for oldName in oldFolderNames {
-            let old = personFolder.appendingPathComponent(oldName, isDirectory: true)
-            guard let names = try? fm.contentsOfDirectory(atPath: old.path), !names.isEmpty else { continue }
-            try? fm.createDirectory(at: new, withIntermediateDirectories: true)
-            for name in names where name.hasSuffix(".json") {
-                let to = new.appendingPathComponent(name)
-                if !fm.fileExists(atPath: to.path) { try? fm.moveItem(at: old.appendingPathComponent(name), to: to) }
-            }
-            if ((try? fm.contentsOfDirectory(atPath: old.path)) ?? []).isEmpty { try? fm.removeItem(at: old) }
-        }
-    }
 
     public static func file(in personFolder: URL, device: String) -> URL {
         let safe = device.replacingOccurrences(of: "/", with: "-")
@@ -57,35 +38,6 @@ public enum ServerList {
         }
         if let coordination { throw coordination }
         try result.get()
-    }
-
-    /// This device's cameras and their offsets (0.29.1).
-    public static func writeCameras(_ cameras: [Camera], into personFolder: URL, device: String) throws {
-        let safe = device.replacingOccurrences(of: "/", with: "-")
-        let url = personFolder.appendingPathComponent(folderName, isDirectory: true).appendingPathComponent("cameras-\(safe).json")
-        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .secondsSince1970
-        encoder.outputFormatting = [.sortedKeys]
-        try put(encoder.encode(cameras), at: url)
-    }
-
-    /// For each camera model, the one whose offset was set most recently on any device.
-    public static func readCameras(from personFolder: URL) -> [Camera] {
-        let folder = personFolder.appendingPathComponent(folderName, isDirectory: true)
-        let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .secondsSince1970
-        var newest: [String: Camera] = [:]
-        for name in names.sorted() where name.hasPrefix("cameras-") && name.hasSuffix(".json") {
-            guard let bytes = try? data(folder.appendingPathComponent(name)),
-                  let list = try? decoder.decode([Camera].self, from: bytes) else { continue }
-            for camera in list where camera.offsetSeconds != nil {
-                if let known = newest[camera.model], known.offsetDate >= camera.offsetDate { continue }
-                newest[camera.model] = camera
-            }
-        }
-        return newest.values.sorted { $0.model < $1.model }
     }
 
     /// The device that wrote last into the folder, and when (0.29.3), and
@@ -128,22 +80,6 @@ public enum ServerList {
         }
     }
 
-    /// What the folder holds: the shared lists, and the per-device files of
-    /// 0.29.2 to 0.29.26, still to be merged in.
-    public struct Shared: Sendable {
-        public var saved: SavedFile?
-        public var cameras: CamerasFile?
-        public var oldEntries: [HistoryEntry] = []
-        public var oldCameras: [Camera] = []
-        public var oldFiles: [String] = []
-        public var problem: String?
-
-        /// Every photo listed, shared and old, once each.
-        public var allEntries: [HistoryEntry] { ServerList.union(saved?.entries ?? [], oldEntries) }
-        /// For each camera model, the newest offset.
-        public var allCameras: [Camera] { ServerList.newest((cameras?.cameras ?? []) + oldCameras) }
-    }
-
     public static func union(_ a: [HistoryEntry], _ b: [HistoryEntry]) -> [HistoryEntry] {
         var seen = Set<String>()
         return (a + b).filter { seen.insert($0.key).inserted }
@@ -171,53 +107,6 @@ public enum ServerList {
     public static func encode(_ cameras: CamerasFile) throws -> Data { try coder.0.encode(cameras) }
     public static func decodeSaved(_ data: Data) throws -> SavedFile { try coder.1.decode(SavedFile.self, from: data) }
     public static func decodeCameras(_ data: Data) throws -> CamerasFile { try coder.1.decode(CamerasFile.self, from: data) }
-
-    public static func readShared(from personFolder: URL) -> Shared {
-        let folder = personFolder.appendingPathComponent(folderName, isDirectory: true)
-        var out = Shared()
-        let decoder = coder.1
-        let names: [String]
-        do {
-            names = try FileManager.default.contentsOfDirectory(atPath: folder.path)
-        } catch {
-            if (error as NSError).code != NSFileReadNoSuchFileError { out.problem = error.localizedDescription }
-            return out
-        }
-        for name in names.sorted() where name.hasSuffix(".json") {
-            let url = folder.appendingPathComponent(name)
-            do {
-                let bytes = try data(url)
-                switch name {
-                case "saved.json": out.saved = try decoder.decode(SavedFile.self, from: bytes)
-                case "cameras.json": out.cameras = try decoder.decode(CamerasFile.self, from: bytes)
-                default:
-                    if name.hasPrefix("saved-") {
-                        out.oldEntries += try decoder.decode([HistoryEntry].self, from: bytes)
-                        out.oldFiles.append(name)
-                    } else if name.hasPrefix("cameras-") {
-                        out.oldCameras += try decoder.decode([Camera].self, from: bytes)
-                        out.oldFiles.append(name)
-                    }
-                }
-            } catch {
-                out.problem = "\(name): \(error.localizedDescription)"
-            }
-        }
-        return out
-    }
-
-    public static func writeShared(_ saved: SavedFile, _ cameras: CamerasFile, into personFolder: URL) throws {
-        let folder = personFolder.appendingPathComponent(folderName, isDirectory: true)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        try put(coder.0.encode(saved), at: folder.appendingPathComponent("saved.json"))
-        try put(coder.0.encode(cameras), at: folder.appendingPathComponent("cameras.json"))
-    }
-
-    /// The per-device files, once merged into the shared lists.
-    public static func removeOld(_ names: [String], in personFolder: URL) {
-        let folder = personFolder.appendingPathComponent(folderName, isDirectory: true)
-        for name in names { try? FileManager.default.removeItem(at: folder.appendingPathComponent(name)) }
-    }
 
     public static func lastSave(in personFolder: URL) -> LastSave? {
         let folder = personFolder.appendingPathComponent(folderName, isDirectory: true)

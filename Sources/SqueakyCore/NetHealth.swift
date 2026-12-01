@@ -46,11 +46,4 @@ public final class NetHealth: @unchecked Sendable {
         lock.withLock { failures.filter { now.timeIntervalSince($0) <= 60 }.count >= 2 }
     }
 
-    /// Back to nothing known, for tests.
-    public func reset() {
-        lock.withLock {
-            failures.removeAll()
-            throughSince = 0
-        }
-    }
 }
