@@ -22,36 +22,6 @@ public struct StepWeights: Equatable, Sendable {
     public static let buffer = StepWeights(looking: 0, sending: 1, checking: 0, naming: 0)
 }
 
-/// How long each step took for the last photos sent, kept for each NAS
-/// address: at home and through Tailscale they differ. The bar follows them
-/// (David, 2 November 2026: "reflect reality more").
-public struct StepTimes: Codable, Equatable, Sendable {
-    public static let kept = 20
-    public static let needed = 3
-
-    /// Per address, oldest first: seconds for looking, sending, checking, naming.
-    public var byAddress: [String: [[Double]]] = [:]
-
-    public init() {}
-
-    public mutating func add(_ seconds: [Double], for address: String) {
-        guard seconds.count == 4, seconds.allSatisfy({ $0 >= 0 }), seconds.reduce(0, +) > 0 else { return }
-        var list = byAddress[address] ?? []
-        list.append(seconds)
-        byAddress[address] = Array(list.suffix(Self.kept))
-    }
-
-    /// Each step's share of the time these photos took between them.
-    public func weights(for address: String) -> StepWeights {
-        let list = byAddress[address] ?? []
-        guard list.count >= Self.needed else { return .guess }
-        let sums = (0..<4).map { i in list.map { $0[i] }.reduce(0, +) }
-        let total = sums.reduce(0, +)
-        guard total > 0 else { return .guess }
-        return StepWeights(looking: sums[0] / total, sending: sums[1] / total, checking: sums[2] / total, naming: sums[3] / total)
-    }
-}
-
 /// How fast whole photos went up to the NAS, kept for each address and
 /// between launches, so the time left shows from the start and survives a
 /// break (David, 5 November 2026: it "easily loses the estimation").

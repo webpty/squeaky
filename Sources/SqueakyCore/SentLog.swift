@@ -14,10 +14,6 @@ public struct SentRecord: Codable, Equatable, Sendable {
     /// The Mac copy as it was sent: a copy changed since is not the one on the NAS.
     public var size: Int64
     public var modified: Date
-    /// When the Mac copy was removed, or found gone.
-    public var removed: Date?
-    /// The space Squeaky freed removing it; nil when it was found gone.
-    public var freed: Int64?
 
     public init(personId: UUID, localPath: String, nasPath: String, sent: Date, size: Int64, modified: Date) {
         self.personId = personId
@@ -34,31 +30,6 @@ public struct SentRecord: Codable, Equatable, Sendable {
               let size = (attributes[.size] as? NSNumber)?.int64Value,
               let modified = attributes[.modificationDate] as? Date else { return nil }
         return (size, modified)
-    }
-}
-
-/// How long a copy saved on this Mac stays once it is on the NAS.
-public enum KeepOnMac: String, CaseIterable, Sendable {
-    /// The same as the Mac's own Trash: time to use the photos while fresh.
-    case thirtyDays
-    case untilOnNAS
-    case always
-
-    public var label: String {
-        switch self {
-        case .thirtyDays: return "30 days after reaching the NAS"
-        case .untilOnNAS: return "Until on the NAS"
-        case .always: return "Always"
-        }
-    }
-
-    /// Days after the send, or nil to keep them.
-    public var days: Int? {
-        switch self {
-        case .thirtyDays: return 30
-        case .untilOnNAS: return 0
-        case .always: return nil
-        }
     }
 }
 
@@ -127,37 +98,3 @@ public struct SentLogFile: SentLogPort {
     }
 }
 
-/// Which Mac copies can go now: on the NAS for long enough, nothing still
-/// to do with them, and unchanged since they were sent.
-public enum MacTidy {
-    public struct Plan: Equatable, Sendable {
-        /// Indexes into the records: copies to remove.
-        public var remove: [Int] = []
-        /// Copies already gone from the Mac: only marked.
-        public var gone: [Int] = []
-    }
-
-    public static func plan(_ records: [SentRecord], keep: KeepOnMac, busy: Set<String>, now: Date = Date(),
-                            stamp: (String) -> (size: Int64, modified: Date)? = SentRecord.stamp) -> Plan {
-        var plan = Plan()
-        guard let days = keep.days else { return plan }
-        let cutoff = now.addingTimeInterval(-Double(days) * 86_400)
-        // A copy sent more than once counts by its latest send.
-        var latest: [String: Int] = [:]
-        for (i, r) in records.enumerated() where latest[r.localPath].map({ records[$0].sent <= r.sent }) ?? true {
-            latest[r.localPath] = i
-        }
-        for i in latest.values.sorted() {
-            let r = records[i]
-            guard r.removed == nil, r.sent <= cutoff, !busy.contains(r.localPath) else { continue }
-            guard let now = stamp(r.localPath) else {
-                plan.gone.append(i)
-                continue
-            }
-            // Changed since it was sent: that is not the copy on the NAS.
-            guard now.size == r.size, abs(now.modified.timeIntervalSince(r.modified)) < 0.01 else { continue }
-            plan.remove.append(i)
-        }
-        return plan
-    }
-}

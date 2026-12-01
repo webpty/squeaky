@@ -79,31 +79,4 @@ public enum Lenses {
         return slug.isEmpty ? nil : URL(string: "https://www.usa.canon.com/support/p/\(slug)")
     }
 
-    /// The lenses known once these photos from one person's card are taken
-    /// in. Each lens counts from its latest photo on the card: a new lens is
-    /// added; a known one moves to that photo's camera and day only when the
-    /// photo is later than the one it was last seen in, so an older card
-    /// never takes it back. A firmware version typed in stays.
-    public static func noting(_ photos: [ScannedPhoto], personId: UUID, into known: [Lens]) -> [Lens] {
-        var latest: [String: (lens: Lens, order: Int)] = [:]
-        for (i, photo) in photos.enumerated() {
-            guard let model = name(photo.lens), let camera = photo.model else { continue }
-            let lens = Lens(model: model, serial: serial(photo.lensSerial), personId: personId, camera: camera,
-                            seen: Moments.clockReading(photo))
-            if let held = latest[lens.id], (held.lens.seen ?? .distantPast) > (lens.seen ?? .distantPast) { continue }
-            latest[lens.id] = (lens, latest[lens.id]?.order ?? i)
-        }
-        var out = known
-        for found in latest.values.sorted(by: { $0.order < $1.order }).map(\.lens) {
-            if let i = out.firstIndex(where: { $0.id == found.id }) {
-                guard (found.seen ?? .distantPast) > (out[i].seen ?? .distantPast) else { continue }
-                out[i].personId = found.personId
-                out[i].camera = found.camera
-                out[i].seen = found.seen
-            } else {
-                out.append(found)
-            }
-        }
-        return out
-    }
 }

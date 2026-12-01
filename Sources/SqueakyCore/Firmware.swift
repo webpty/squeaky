@@ -12,16 +12,6 @@ public enum Firmware {
         return nil
     }
 
-    /// "1.10.0" is newer than "1.9.9": part by part, as numbers.
-    public static func isNewer(_ a: String, than b: String) -> Bool {
-        let x = a.split(separator: ".").map { Int($0) ?? 0 }, y = b.split(separator: ".").map { Int($0) ?? 0 }
-        for i in 0..<max(x.count, y.count) {
-            let p = i < x.count ? x[i] : 0, q = i < y.count ? y[i] : 0
-            if p != q { return p > q }
-        }
-        return false
-    }
-
     /// The maker's download page for a model, as its photos name it. Canon's
     /// pages show the firmware under Software & Drivers.
     public static func page(forModel model: String) -> URL? {

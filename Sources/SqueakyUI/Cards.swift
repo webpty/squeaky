@@ -20,11 +20,3 @@ public struct PhotoSource: Identifiable, Equatable, Sendable {
     }
 }
 
-
-public enum Windows {
-
-    /// Squeaky to the front, opening its window again if it was closed.
-    @MainActor
-    public static func bringForward() {
-    }
-}

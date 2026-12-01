@@ -203,8 +203,6 @@ public final class AppModel: ObservableObject {
     /// The break before a photo, in seconds, where it is at least that long.
     @Published public private(set) var breaks: [String: Int] = [:]
 
-
-
     /// Photos that reached the NAS, and that were not sent, since the last
     /// notification: one notification per batch, never one per photo.
     private var batchSent = 0
@@ -413,7 +411,6 @@ public final class AppModel: ObservableObject {
             defaults.set(true, forKey: "cardOwnersReset")
         }
     }
-
 
     // MARK: Setting up this Mac
 
@@ -1837,7 +1834,6 @@ public final class AppModel: ObservableObject {
         }
     }
 
-
     // MARK: The list of photos saved, on the server (0.29.0, David, 16 November 2026)
 
     /// Why the list of photos already saved could not be read for the card now
@@ -2077,7 +2073,6 @@ public final class AppModel: ObservableObject {
         return parts.joined(separator: " ")
     }
 
-
     private func startSending() {
         sendTimer?.invalidate()
         sendTimer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
@@ -2220,13 +2215,6 @@ public final class AppModel: ObservableObject {
     public func sendingSpeed() -> SendSpeeds.Rating? {
         guard let address = sendingThrough, let speed = sendSpeeds.latest(for: address) else { return nil }
         return sendSpeeds.rating(of: speed)
-    }
-
-    /// "about 20 min" of sending left: the bytes still to go, what is left of
-    /// the photos going up included, at the recent pace through this address.
-    /// Nil before a photo has been timed through it.
-    public func sendingLeft() -> String? {
-        sendingSeconds().map(Remaining.text)
     }
 
     /// Seconds still to go for every photo waiting, at this address's pace.
