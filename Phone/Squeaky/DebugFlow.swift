@@ -1,3 +1,7 @@
+import Foundation
+import SqueakyCore
+import SqueakyUI
+
 #if DEBUG
 extension DebugHooks {
     /// `--watch-test <card>`: a remembered card is read by itself, and not
