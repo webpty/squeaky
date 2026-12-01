@@ -48,7 +48,7 @@ struct QueueTab: View {
                 Section {
                     // Which way photos go now (0.30.0, David).
                     if let route = model.sendRoute {
-                        Text(route == .nas ? Words.t("Connected to server") : Words.t("Connected to buffer server"))
+                        Text(Words.t("Connected to server"))
                     }
                     if let note = model.backgroundNote { StatusRow(text: note, busy: false) }
                     // While photos go up, the Sending section says it; otherwise why nothing goes.

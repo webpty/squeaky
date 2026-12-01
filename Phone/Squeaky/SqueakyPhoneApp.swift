@@ -64,10 +64,8 @@ struct SqueakyPhoneApp: App {
                 .background(KeyboardCloser())
                 .task {
                     #if DEBUG
-                    if await DebugHooks.flow(model) { exit(0) }
                     if await DebugHooks.watch(model) { exit(0) }
                     if await DebugHooks.pull(model) { exit(0) }
-                    if await DebugHooks.list(model) { exit(0) }
                     await DebugHooks.show(model)
                     #endif
                     await model.start()

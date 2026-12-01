@@ -153,8 +153,6 @@ struct SelfTest {
         func points(_ id: String) async throws -> TrackPoints { throw ServiceError.offline }
         func upload(name: String, fileName: String?, points: TrackPoints) async throws -> UploadAnswer { throw ServiceError.offline }
         func sync() async throws -> String { throw ServiceError.offline }
-        func connectLink() async throws -> URL { throw ServiceError.offline }
-        func disconnect() async throws -> String { throw ServiceError.offline }
     }
 
     static func library(_ scratch: URL, address: String) async {
@@ -244,9 +242,6 @@ extension SelfTest {
 }
 
 extension SelfTest {
-}
-
-extension SelfTest {
 
     /// Tracks of the same track (0.34.17): starts far apart, minutes shared.
     static func sameTracks() {
@@ -331,9 +326,6 @@ extension SelfTest {
 }
 
 extension SelfTest {
-}
-
-extension SelfTest {
     static func photo(_ taken: String?, zone: String?, model: String = "Canon EOS R5m2", sub: String? = nil, located: Bool = false) -> ScannedPhoto {
         ScannedPhoto(url: URL(fileURLWithPath: "/tmp/x.jpg"), fileName: "x.jpg", size: 1, taken: taken, subSeconds: sub,
                      zone: zone, model: model, hasLocation: located)
@@ -409,28 +401,6 @@ extension SelfTest {
 }
 
 extension SelfTest {
-}
-
-extension SelfTest {
-
-}
-
-extension SelfTest {
-}
-
-extension SelfTest {
-}
-
-extension SelfTest {
-}
-
-extension SelfTest {
-}
-
-extension SelfTest {
-}
-
-extension SelfTest {
     /// A track service holding the given tracks, each with a point a minute.
     struct TracksService: TrackServicePort {
         let items: [ServiceTrack]
@@ -450,20 +420,12 @@ extension SelfTest {
         }
         func upload(name: String, fileName: String?, points: TrackPoints) async throws -> UploadAnswer { throw ServiceError.offline }
         func sync() async throws -> String { "" }
-        func connectLink() async throws -> URL { throw ServiceError.offline }
-        func disconnect() async throws -> String { throw ServiceError.offline }
     }
 
 }
 
 
 
-
-extension SelfTest {
-}
-
-extension SelfTest {
-}
 
 extension SelfTest {
     /// Bursts in their own folders (0.29.6).
@@ -499,70 +461,6 @@ extension SelfTest {
     }
 }
 
-final class FakeNAS: NASPort, @unchecked Sendable {
-    let root: URL
-    private let lock = NSLock()
-    private var reachable = true
-    private var wait = 0.0
-
-    init(root: URL) {
-        self.root = root
-    }
-
-    var online: Bool {
-        get { lock.withLock { reachable } }
-        set { lock.withLock { reachable = newValue } }
-    }
-
-    /// Seconds it takes to answer.
-    var delay: Double {
-        get { lock.withLock { wait } }
-        set { lock.withLock { wait = newValue } }
-    }
-
-    func connect(share: String) async throws -> NASConnection {
-        if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
-        guard online else { throw NASError.offline("The NAS can't be reached at smb://test.") }
-        let folder = root.appendingPathComponent(share, isDirectory: true)
-        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        return NASConnection(folder: folder, address: "smb://test", ours: false)
-    }
-
-    func disconnect(_ connection: NASConnection) async {}
-}
-
-extension SelfTest {
-
-
-
-}
-
-extension SelfTest {
-}
-
-extension SelfTest {
-}
-
-extension SelfTest {
-}
-
-extension SelfTest {
-}
-
-extension SelfTest {
-
-
-}
-
-extension SelfTest {
-}
-
-extension SelfTest {
-}
-
-extension SelfTest {
-}
-
 
 extension SelfTest {
 
@@ -586,8 +484,6 @@ extension SelfTest {
         }
         func upload(name: String, fileName: String?, points: TrackPoints) async throws -> UploadAnswer { throw ServiceError.offline }
         func sync() async throws -> String { "" }
-        func connectLink() async throws -> URL { throw ServiceError.offline }
-        func disconnect() async throws -> String { throw ServiceError.offline }
     }
 
     /// While tracks come in, the line says how many of how many.
@@ -721,14 +617,6 @@ struct SheetHost: View {
             }
     }
 }
-
-extension SelfTest {
-
-}
-
-extension SelfTest {
-}
-
 
 extension SelfTest {
     /// A small video made here, then the same with Canon's boxes added at its

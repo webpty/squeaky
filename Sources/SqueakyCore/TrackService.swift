@@ -88,8 +88,6 @@ public protocol TrackServicePort: Sendable {
     func points(_ id: String) async throws -> TrackPoints
     func upload(name: String, fileName: String?, points: TrackPoints) async throws -> UploadAnswer
     func sync() async throws -> String
-    func connectLink() async throws -> URL
-    func disconnect() async throws -> String
 }
 
 /// The track service over HTTP.
@@ -110,7 +108,6 @@ public struct TrackServiceHTTP: TrackServicePort {
 
     private struct Problem: Decodable { let error: String }
     private struct Result: Decodable { let result: String }
-    private struct Link: Decodable { let url: URL }
     private struct List: Decodable { let tracks: [ServiceTrack] }
 
     private func call<T: Decodable>(_ method: String, _ path: String, body: Data? = nil, as: T.Type) async throws -> T {
@@ -175,13 +172,5 @@ public struct TrackServiceHTTP: TrackServicePort {
 
     public func sync() async throws -> String {
         try await call("POST", "v1/sync", as: Result.self).result
-    }
-
-    public func connectLink() async throws -> URL {
-        try await call("POST", "v1/strava/connect", as: Link.self).url
-    }
-
-    public func disconnect() async throws -> String {
-        try await call("POST", "v1/strava/disconnect", as: Result.self).result
     }
 }
