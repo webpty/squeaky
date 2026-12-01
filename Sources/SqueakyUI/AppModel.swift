@@ -315,8 +315,7 @@ public final class AppModel: ObservableObject {
             if let saved = try peopleStore.load() {
                 book = saved
             } else {
-                // A new install starts with nobody: people are added in the setup or in Settings,
-                // or come from iCloud (0.21.0, David, 5 November 2026).
+                // A new install starts with nobody: the phone's person is made below.
                 book = PeopleBook()
             }
         } catch {

@@ -90,10 +90,9 @@ public enum PhoneLibrary {
     }
 }
 
-/// Where things are on the iPhone (14 November 2026). Each person's copies
-/// go in Squeaky's own folder, which shows in the Files app under On My
-/// iPhone. The card, the NAS folder and Squeaky's folder in iCloud Drive are
-/// folders chosen in the Files list, kept as bookmarks.
+/// Where things are on the iPhone (14 November 2026): each person's working
+/// copies in Squeaky's own folder, and the card, chosen in the Files list
+/// and kept as a bookmark.
 public enum PhoneFolders {
     public static var documents: URL {
         FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
