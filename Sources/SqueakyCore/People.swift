@@ -6,14 +6,11 @@ public struct Person: Codable, Identifiable, Equatable, Sendable {
     public var name: String
     /// Where this person's photos are saved on this Mac.
     public var saveFolder: String?
-    /// Their folder on the NAS.
-    public var nasFolder: String?
 
-    public init(id: UUID = UUID(), name: String, saveFolder: String? = nil, nasFolder: String? = nil) {
+    public init(id: UUID = UUID(), name: String, saveFolder: String? = nil) {
         self.id = id
         self.name = name
         self.saveFolder = saveFolder
-        self.nasFolder = nasFolder
     }
 }
 

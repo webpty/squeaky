@@ -69,7 +69,7 @@ public struct BufferClient: Sendable {
     /// The request that sends one photo: its place on the NAS, its
     /// fingerprint and its date go with it; the body is the file itself.
     public func upload(path: String, sha256: String, size: Int64, modified: Date?, update: Bool) -> URLRequest {
-        var request = request("v1/photos")
+        var request = request("v2/photos")
         request.httpMethod = "PUT"
         request.timeoutInterval = 600
         let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-._~"))
@@ -85,10 +85,20 @@ public struct BufferClient: Sendable {
         return request
     }
 
-    /// A sync list kept at the buffer server (0.31.8), by the path it has on
-    /// the NAS ("home/Squeaky/~Squeaky/saved.json"); nil when none was written yet.
-    public func readList(_ path: String) async throws -> Data? {
-        var request = request("v1/lists")
+    /// A sync list kept at the server (0.31.8), by its name ("saved.json"):
+    /// the server keeps it in the person's folder (1.0.6); nil when none was written yet.
+    public func readList(_ name: String) async throws -> Data? {
+        try await readList(name, at: "v2/lists")
+    }
+
+    /// A list kept before the rename to Squeaky, by its whole path
+    /// ("home/Geotag/~Geotag/saved.json"), read once to take it in.
+    public func readOldList(_ path: String) async throws -> Data? {
+        try await readList(path, at: "v1/lists")
+    }
+
+    private func readList(_ path: String, at endpoint: String) async throws -> Data? {
+        var request = request(endpoint)
         request.setValue(Self.encoded(path), forHTTPHeaderField: "X-Path")
         let (data, code) = try await send(request)
         if code == 204 { return nil }
@@ -98,7 +108,7 @@ public struct BufferClient: Sendable {
 
     /// The whole list, written over the one kept there.
     public func writeList(_ path: String, _ bytes: Data) async throws {
-        var request = request("v1/lists")
+        var request = request("v2/lists")
         request.httpMethod = "PUT"
         request.timeoutInterval = 60
         request.setValue(Self.encoded(path), forHTTPHeaderField: "X-Path")

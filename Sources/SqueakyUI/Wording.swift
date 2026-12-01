@@ -87,12 +87,4 @@ public enum QueueText {
         }
     }
 
-    public static func reach(_ reach: NASReach) -> String {
-        switch reach {
-        case .checking: return Words.t("Checking")
-        case .through(let address): return AppModel.host(address)
-        case .unreachable: return Words.t("Not reachable")
-        case .notSetUp: return Words.t("Not set up")
-        }
-    }
 }

@@ -88,15 +88,3 @@ public enum LineBreaks {
     }
 }
 
-/// The Tailscale app, which reaches the NAS from away from home.
-public enum Tailscale {
-    /// Where it is on this Mac, from the Mac App Store or Tailscale's own download.
-    @MainActor
-    public static var app: URL? {
-        return nil
-    }
-
-    @MainActor
-    public static func open() {
-    }
-}

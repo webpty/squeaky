@@ -43,8 +43,6 @@ public enum PhotosFix: Equatable {
     case camera(UUID)
     /// The camera list, in Settings.
     case cameras
-    /// Tailscale, to reach the NAS from away.
-    case openTailscale
 
     public var title: String {
         switch self {
@@ -53,7 +51,6 @@ public enum PhotosFix: Equatable {
         case .trackService: return "Open Settings"
         case .camera: return "Edit camera"
         case .cameras: return "Open Settings"
-        case .openTailscale: return "Open Tailscale"
         }
     }
 }
@@ -110,7 +107,7 @@ public final class AppModel: ObservableObject {
     /// The track service forgotten: address and key cleared (0.29.30).
     public func removeService() async {
         do {
-            try writeSecrets(serviceKey: "", nasPassword: savedNAS.password)
+            try writeSecrets(serviceKey: "")
         } catch {
             settingsLine = error.localizedDescription
             return
@@ -245,35 +242,6 @@ public final class AppModel: ObservableObject {
     @Published public var historyPerson: UUID?
     @Published public private(set) var historyEntries: [HistoryEntry] = []
 
-    // The NAS, as set in Settings.
-    @Published public var nasAddress = ""
-    @Published public var nasBackupAddress = ""
-    @Published public var nasUser = ""
-    @Published public var nasPassword = ""
-    @Published public private(set) var nasBusy = false
-    /// The NAS as last saved: what sending uses, while the fields above may
-    /// hold edits not saved yet.
-    @Published private var savedNAS = NASFields()
-
-    private struct NASFields: Equatable {
-        var address = ""
-        var backup = ""
-        var user = ""
-        var password = ""
-
-        init(address: String = "", backup: String = "", user: String = "", password: String = "") {
-            self.address = address.trimmingCharacters(in: .whitespacesAndNewlines)
-            self.backup = backup.trimmingCharacters(in: .whitespacesAndNewlines)
-            self.user = user.trimmingCharacters(in: .whitespacesAndNewlines)
-            self.password = password
-        }
-
-        var port: NASThroughFiles { NASThroughFiles() }
-    }
-
-    private var nasFields: NASFields {
-        NASFields(address: nasAddress, backup: nasBackupAddress, user: nasUser, password: nasPassword)
-    }
 
     /// Photos that reached the NAS, and that were not sent, since the last
     /// notification: one notification per batch, never one per photo.
@@ -313,20 +281,8 @@ public final class AppModel: ObservableObject {
     @Published public private(set) var queueLine = ""
     /// Said when the phone ended Squeaky's background time with photos still to send (0.29.29).
     @Published public var backgroundNote: String?
-    @Published public private(set) var nasReach = NASReach.checking {
-        didSet {
-            // It answers again: the warning goes by itself.
-            guard case .through = nasReach, nasAway else { return }
-            nasAway = false
-            if photosFix == .openTailscale { photosLine = "" }
-        }
-    }
-    /// Squeaky opened with photos waiting and the NAS did not answer.
-    @Published public private(set) var nasAway = false
-    public static let nasAwayText = Words.t("The NAS isn't answering. If you're away from home, turn on Tailscale; otherwise check the connection.")
     /// The photos going up now; apart, so their progress redraws only the bar.
     public let meter = SendMeter()
-    private let nasPort: NASPort?
     private var nextTry: Date?
     private var sendingNow = false
     /// When this run of sending began, and how many photos it has done: the pace for "about 20 min left".
@@ -379,7 +335,6 @@ public final class AppModel: ObservableObject {
                 secrets: SecretStorePort = Keychain(),
                 thumbnails: MapThumbnails? = nil,
                 exifTool: Any? = nil,
-                nas: NASPort? = nil,
                 notifier: NotifierPort? = nil,
                 places: PlaceNaming? = nil,
                 power: PowerPort? = nil,
@@ -408,7 +363,6 @@ public final class AppModel: ObservableObject {
         self.queue = queue
         self.unplaced = unplaced
         self.secrets = secrets
-        self.nasPort = nas
         openOnCard = defaults.object(forKey: "openOnCard") as? Bool ?? true
         if defaults.object(forKey: "maxGapSeconds") != nil { maxGapSeconds = defaults.integer(forKey: "maxGapSeconds") }
         if defaults.object(forKey: "breakMinutes") != nil { breakMinutes = defaults.integer(forKey: "breakMinutes") }
@@ -450,10 +404,6 @@ public final class AppModel: ObservableObject {
         bufferUploads.onDone = { [weak self] id, problem, seconds in self?.bufferDone(id, problem: problem, seconds: seconds) }
         bufferUploads.wake()
         mapCredit = defaults.string(forKey: "mapCredit") ?? ""
-        nasAddress = defaults.string(forKey: "nasAddress") ?? ""
-        nasBackupAddress = defaults.string(forKey: "nasBackupAddress") ?? ""
-        nasUser = defaults.string(forKey: "nasUser") ?? ""
-        savedNAS = nasFields
         sendPaused = defaults.bool(forKey: "sendPaused")
         if let data = defaults.data(forKey: "stepTimes"), let times = try? JSONDecoder().decode(StepTimes.self, from: data) { stepTimes = times }
         if let data = defaults.data(forKey: "sendSpeeds"), let speeds = try? JSONDecoder().decode(SendSpeeds.self, from: data) { sendSpeeds = speeds }
@@ -512,7 +462,6 @@ public final class AppModel: ObservableObject {
         if macOwner == nil {
             let id = UIDevice.current.identifierForVendor ?? UUID()
             var phone = Person(id: id, name: "")
-            phone.nasFolder = NASThroughFiles.share
             var next = book
             if next.person(id) == nil { next.save(phone) }
             if next.person(PhoneFolders.othersId) == nil { next.save(Person(id: PhoneFolders.othersId, name: "Others")) }
@@ -540,15 +489,6 @@ public final class AppModel: ObservableObject {
     public func applyAppearance() {
     }
 
-    /// As Squeaky opens: photos waiting and no answer from the NAS at either
-    /// address, so say so once, here and as a notification (David, 1 November 2026).
-    public func announceNASAway() {
-        let waiting = queueEntries.contains { $0.state == .waiting && NASFolder(book.person($0.personId)?.nasFolder) != nil }
-        guard nasReach == .unreachable, waiting else { return }
-        nasAway = true
-        notifier.post(Self.nasAwayText, kind: "nas-away")
-        if photosLine.isEmpty { say(Self.nasAwayText, fix: Tailscale.app == nil ? nil : .openTailscale) }
-    }
 
     // MARK: Setting up this Mac
 
@@ -580,12 +520,14 @@ public final class AppModel: ObservableObject {
         // folder kept from before gives way to the server chosen in Settings.
         if let owner = macOwner.flatMap({ book.person($0) }),
            book.people.contains(where: { $0.id != owner.id && $0.id != PhoneFolders.othersId })
-            || owner.nasFolder != NASThroughFiles.share || book.person(PhoneFolders.othersId) == nil {
+            || book.person(PhoneFolders.othersId) == nil {
             setPhonePerson(name: owner.name)
         }
         removeCamerasWithoutOffset()
         // No direct access to the server (1.0.2): a folder chosen in Files is let go of.
         if PhoneFolders.isChosen(PhoneFolders.nasKey) { PhoneFolders.forget(PhoneFolders.nasKey) }
+        // No direct access to the NAS (1.0.6): its address and user name are removed too.
+        for key in ["nasAddress", "nasBackupAddress", "nasUser"] { defaults.removeObject(forKey: key) }
         if needsSetup {
             settingUp = true
         } else {
@@ -597,8 +539,6 @@ public final class AppModel: ObservableObject {
         await moveOutOfFiles()
         startSending()
         Task {
-            await checkNAS()
-            announceNASAway()
             await publishAllHistory()
         }
         // A click on a notification opens the Queue page.
@@ -637,11 +577,11 @@ public final class AppModel: ObservableObject {
 
     // MARK: Settings
 
-    /// The service key and the NAS password share one keychain item, so a new
-    /// build of Squeaky asks for the Mac's password no more often than before.
+    /// The keys, in one keychain item. The NAS password kept there before
+    /// 1.0.6 is read only to know it must be removed.
     private struct StoredSecrets: Codable {
         var serviceKey: String
-        var nasPassword: String
+        var nasPassword: String?
         /// The buffer server's key, from 0.30.0.
         var bufferKey: String?
     }
@@ -650,16 +590,19 @@ public final class AppModel: ObservableObject {
         let raw = secrets.read(Self.keyAccount) ?? ""
         if raw.hasPrefix("{"), let stored = try? JSONDecoder().decode(StoredSecrets.self, from: Data(raw.utf8)) {
             serviceKey = stored.serviceKey
-            nasPassword = stored.nasPassword
             bufferKey = stored.bufferKey ?? ""
+            // No direct access to the NAS (1.0.6): its password is removed from the phone.
+            if !(stored.nasPassword ?? "").isEmpty {
+                try? writeSecrets(serviceKey: stored.serviceKey, bufferKey: stored.bufferKey ?? "")
+            }
         } else {
             // Kept before 0.12.0: the service key alone.
             serviceKey = raw
         }
     }
 
-    private func writeSecrets(serviceKey: String, nasPassword: String, bufferKey: String? = nil) throws {
-        let data = try JSONEncoder().encode(StoredSecrets(serviceKey: serviceKey, nasPassword: nasPassword,
+    private func writeSecrets(serviceKey: String, bufferKey: String? = nil) throws {
+        let data = try JSONEncoder().encode(StoredSecrets(serviceKey: serviceKey, nasPassword: nil,
                                                           bufferKey: bufferKey ?? savedBuffer.key))
         try secrets.write(Self.keyAccount, String(decoding: data, as: UTF8.self))
     }
@@ -668,8 +611,7 @@ public final class AppModel: ObservableObject {
     public func saveService() async {
         let fields = ServiceFields(address: serviceAddress, key: serviceKey)
         do {
-            // The NAS password as last saved goes with it, never an edit not saved yet.
-            try writeSecrets(serviceKey: fields.key, nasPassword: savedNAS.password)
+            try writeSecrets(serviceKey: fields.key)
         } catch {
             settingsLine = error.localizedDescription
             return
@@ -2049,8 +1991,6 @@ public final class AppModel: ObservableObject {
         }
     }
 
-    /// Sending uses the NAS as last saved.
-    private var nas: NASPort { nasPort ?? savedNAS.port }
 
     // MARK: The list of photos saved, on the server (0.29.0, David, 16 November 2026)
 
@@ -2122,7 +2062,7 @@ public final class AppModel: ObservableObject {
 
     public func shareWithServer() async {
         guard !sharing else { return }
-        let people = book.people.filter { goesToServer($0.id) && NASFolder($0.nasFolder) != nil }
+        let people = book.people.filter { goesToServer($0.id) }
         guard !people.isEmpty else { return }
         sharing = true
         defer { sharing = false }
@@ -2187,10 +2127,9 @@ public final class AppModel: ObservableObject {
     /// is new. Nil when it went well or there is no buffer server; else why not.
     @discardableResult
     func syncThroughBuffer(_ personId: UUID) async -> String? {
-        guard goesToServer(personId), let client = bufferClient,
-              let base = bufferBase(book.person(personId)?.nasFolder), !base.isEmpty else { return nil }
-        let folder = base.split(separator: "/").joined(separator: "/") + "/" + Self.bufferListFolder + "/"
-        let savedPath = folder + "saved.json", camerasPath = folder + "cameras.json"
+        guard goesToServer(personId), let client = bufferClient else { return nil }
+        // By name only: the server keeps them in the person's folder on the NAS (1.0.6).
+        let savedPath = "saved.json", camerasPath = "cameras.json"
         let theirs: ServerList.SavedFile?
         let theirCameras: ServerList.CamerasFile?
         do {
@@ -2202,12 +2141,11 @@ public final class AppModel: ObservableObject {
         // The lists kept under the person's old Geotag folder before the
         // rename, taken in once (1.0.3): every photo copied since then counts.
         var older: [HistoryEntry] = [], olderCameras: [Camera] = []
-        let oldBase = base.replacingOccurrences(of: "/Squeaky", with: "/Geotag")
-        if oldBase != base, !defaults.bool(forKey: "oldBufferListsTaken-\(personId.uuidString)") {
-            let oldFolder = oldBase.split(separator: "/").joined(separator: "/") + "/" + Self.bufferListFolder + "/"
+        if !defaults.bool(forKey: "oldBufferListsTaken-\(personId.uuidString)") {
+            let oldFolder = "home/Geotag/~Geotag/"
             do {
-                older = try await client.readList(oldFolder + "saved.json").map(ServerList.decodeSaved)?.entries ?? []
-                olderCameras = try await client.readList(oldFolder + "cameras.json").map(ServerList.decodeCameras)?.cameras ?? []
+                older = try await client.readOldList(oldFolder + "saved.json").map(ServerList.decodeSaved)?.entries ?? []
+                olderCameras = try await client.readOldList(oldFolder + "cameras.json").map(ServerList.decodeCameras)?.cameras ?? []
                 defaults.set(true, forKey: "oldBufferListsTaken-\(personId.uuidString)")
             } catch {
                 return error.localizedDescription
@@ -2238,11 +2176,6 @@ public final class AppModel: ObservableObject {
         return nil
     }
 
-    /// The folder name bufr.cc keeps the sync lists under: the one it accepts,
-    /// from before Geotag became Squeaky (1.0.3). Only a key at bufr.cc: it
-    /// never shows, and the lists kept there before the rename carry on.
-    static let bufferListFolder = "~Geotag"
-
     func loadServerCopy(_ personId: UUID) -> ServerCopy? {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .secondsSince1970
@@ -2251,7 +2184,7 @@ public final class AppModel: ObservableObject {
 
     /// The person whose list the sync line reports: the phone's, or this Mac's owner, or the first.
     var linePerson: UUID? {
-        macOwner ?? book.people.first(where: { goesToServer($0.id) && NASFolder($0.nasFolder) != nil })?.id
+        macOwner ?? book.people.first(where: { goesToServer($0.id) })?.id
     }
 
     static var deviceKind: String {
@@ -2298,14 +2231,6 @@ public final class AppModel: ObservableObject {
         return parts.joined(separator: " ")
     }
 
-    /// Whether the NAS answers now, for the NAS box on the Queue page: asked
-    /// as Squeaky opens and whenever the Queue page is shown, with the saved
-    /// settings. Every shared folder in People must answer.
-    public func checkNAS() async {
-        // No direct access to the server (1.0.2, David): everything goes
-        // through the buffer server, which the NAS fetches from.
-        if nasReach != .notSetUp { nasReach = .notSetUp }
-    }
 
     private func startSending() {
         sendTimer?.invalidate()
@@ -2333,9 +2258,6 @@ public final class AppModel: ObservableObject {
         guard !name.isEmpty else { return }
         var person = macOwner.flatMap { book.person($0) } ?? Person(name: name)
         person.name = name
-        // The server is the folder chosen in Settings, whatever it is (David,
-        // 15 November 2026): the person's own NAS folder is no longer asked.
-        person.nasFolder = NASThroughFiles.share
         let keep = person
         store { book in
             for other in book.people where other.id != keep.id && other.id != PhoneFolders.othersId { book.remove(person: other.id) }
@@ -2419,16 +2341,15 @@ public final class AppModel: ObservableObject {
         if queueLine != line { queueLine = line }
     }
 
-    /// The oldest photo that can go now: its person has a NAS folder, it is
+    /// The oldest photo that can go now: its person sends to the server, it is
     /// not resting after a try that broke off, and no photo of the same name
     /// is going up into the same folder, where the two would race for it.
     private func nextToSend() -> QueueEntry? {
         let now = Date()
-        let place: (QueueEntry) -> String? = { [book] in book.person($0.personId)?.nasFolder }
-        let going = Set(queueEntries.filter { $0.state == .sending }.map { "\(place($0) ?? "")/\($0.relativePath)" })
+        let going = Set(queueEntries.filter { $0.state == .sending }.map { "\($0.personId)/\($0.relativePath)" })
         return queueEntries
-            .filter { $0.state == .waiting && !$0.held && ($0.notBefore ?? .distantPast) <= now && NASFolder(place($0)) != nil
-                && !going.contains("\(place($0) ?? "")/\($0.relativePath)") }
+            .filter { $0.state == .waiting && !$0.held && ($0.notBefore ?? .distantPast) <= now && goesToServer($0.personId)
+                && !going.contains("\($0.personId)/\($0.relativePath)") }
             .min { $0.added < $1.added }
     }
 
@@ -2506,14 +2427,14 @@ public final class AppModel: ObservableObject {
         guard let address = sendingThrough else { return nil }
         // Through the buffer server: the whole batch's pace, not one photo's (0.30.3).
         if sendRoute == .buffer, let pace = bufferUploads.pace(), pace > 0 {
-            let ahead = queueEntries.filter { $0.state == .waiting && !$0.held && NASFolder(book.person($0.personId)?.nasFolder) != nil }
+            let ahead = queueEntries.filter { $0.state == .waiting && !$0.held && goesToServer($0.personId) }
             var bytes = ahead.reduce(0.0) { $0 + Double(size(of: $1)) }
             for entry in queueEntries where entry.state == .sending {
                 bytes += Double(size(of: entry)) * (1 - (meter.going[entry.id]?.fraction ?? 0))
             }
             return bytes / pace
         }
-        let ahead = queueEntries.filter { $0.state == .waiting && NASFolder(book.person($0.personId)?.nasFolder) != nil }
+        let ahead = queueEntries.filter { $0.state == .waiting && goesToServer($0.personId) }
         var bytes = ahead.reduce(0.0) { $0 + Double(size(of: $1)) }
         for entry in queueEntries where entry.state == .sending {
             bytes += Double(size(of: entry)) * (1 - (meter.going[entry.id]?.fraction ?? 0))
@@ -2539,7 +2460,7 @@ public final class AppModel: ObservableObject {
         if sendingBatch {
             let done = batchSent + batchFailed
             let now = meter.count
-            let ahead = queueEntries.filter { $0.state == .waiting && NASFolder(book.person($0.personId)?.nasFolder) != nil }.count
+            let ahead = queueEntries.filter { $0.state == .waiting && goesToServer($0.personId) }.count
             let total = done + now + ahead
             lines.append(Words.t("Sending to the NAS: {0} of {1}", (done + now).formatted(), total.formatted()) + (sendingLeft().map { Words.t(", {0} left", $0) } ?? ""))
             for id in meter.order {
@@ -2557,14 +2478,6 @@ public final class AppModel: ObservableObject {
         let waiting = queueEntries.filter { $0.state == .waiting }
         let failed = queueEntries.filter { $0.state == .failed }.count
         var parts: [String] = []
-        let names = Set(waiting.map(\.personId))
-            .compactMap { book.person($0) }
-            .filter { NASFolder($0.nasFolder) == nil }
-            .map(\.name)
-            .sorted()
-        if !names.isEmpty {
-            parts.append(Words.t("{0} {1} no NAS folder. Choose one in Settings, People.", names.joined(separator: ", "), names.count == 1 ? Words.t("has") : Words.t("have")))
-        }
         let resting = waiting.compactMap(\.notBefore).filter { $0 > Date() }
         if let soonest = resting.min() {
             parts.append(Words.t("{0} to try again at {1}.", resting.count, When.current.time(soonest)))
@@ -2787,7 +2700,7 @@ extension AppModel {
     public func saveBuffer() async {
         let fields = ServiceFields(address: bufferAddress, key: bufferKey)
         do {
-            try writeSecrets(serviceKey: savedService.key, nasPassword: savedNAS.password, bufferKey: fields.key)
+            try writeSecrets(serviceKey: savedService.key, bufferKey: fields.key)
         } catch {
             bufferLine = error.localizedDescription
             return
@@ -2802,7 +2715,7 @@ extension AppModel {
 
     public func removeBuffer() async {
         do {
-            try writeSecrets(serviceKey: savedService.key, nasPassword: savedNAS.password, bufferKey: "")
+            try writeSecrets(serviceKey: savedService.key, bufferKey: "")
         } catch {
             bufferLine = error.localizedDescription
             return
@@ -2846,17 +2759,6 @@ extension AppModel {
     /// Hands waiting photos to the phone's transfers, up to 6 on their way
     /// at once, so a closed or locked phone carries on with them; topped up
     /// as they finish.
-    /// The person's folder as the buffer server is told it: on the phone the
-    /// folder as the Files app names it ("home/Squeaky", the logged-in user's
-    /// home; the buffer server knows whose from the key), or the owner's
-    /// Squeaky folder in their home when none is chosen yet (0.30.4, David);
-    /// on the Mac the person's NAS folder.
-    func bufferBase(_ nasFolder: String?) -> String? {
-        return PhoneFolders.isChosen(PhoneFolders.nasKey)
-            ? (UserDefaults.standard.string(forKey: PhoneFolders.nasKey + "Path") ?? PhoneFolders.path(PhoneFolders.nasKey))
-            : "home/Squeaky"
-    }
-
     func sendThroughBuffer() async {
         guard let client = bufferClient, !bufferTopping, !sendPaused else { return }
         bufferTopping = true
@@ -2878,7 +2780,7 @@ extension AppModel {
         // again from nothing ("57% then back to 11%", 0.31.5, David).
         var room = 6 - flying.count
         while room > 0, !sendPaused, let entry = nextToSend() {
-            guard let folder = book.person(entry.personId)?.nasFolder, NASFolder(folder) != nil else { break }
+            guard goesToServer(entry.personId) else { break }
             let local = URL(fileURLWithPath: entry.localPath)
             let fingerprint: (sha256: String, size: Int64)? = await withCheckedContinuation { done in
                 DispatchQueue.global(qos: .utility).async { done.resume(returning: try? BufferClient.fingerprint(of: local)) }
@@ -2891,15 +2793,8 @@ extension AppModel {
                 }
                 continue
             }
-            let base = bufferBase(folder)
-            guard let base, !base.isEmpty else {
-                changeEntry(entry.id) { e in
-                    e.reason = Words.t("Choose the server folder in Settings first.")
-                    e.notBefore = Date().addingTimeInterval(60)
-                }
-                continue
-            }
-            let path = base.split(separator: "/").joined(separator: "/") + "/" + entry.relativePath
+            // Only the day folder and the file: the server decides where it goes on the NAS (1.0.6, David).
+            let path = entry.relativePath
             let modified = (try? FileManager.default.attributesOfItem(atPath: local.path))?[.modificationDate] as? Date
             let request = client.upload(path: path, sha256: fingerprint.sha256, size: fingerprint.size,
                                         modified: modified, update: entry.update)
@@ -2915,7 +2810,7 @@ extension AppModel {
             sendingThrough = nil
             sendingBatch = false
             say(sendPaused ? Words.t("Paused.") : restingLine())
-            let waiting = queueEntries.contains { $0.state == .waiting && NASFolder(book.person($0.personId)?.nasFolder) != nil }
+            let waiting = queueEntries.contains { $0.state == .waiting && goesToServer($0.personId) }
             if !sendPaused, !waiting, !saving, !placingLater, batchSent + batchFailed > 0 {
                 notifier.post(Self.batchText(sent: batchSent, failed: batchFailed))
                 await shareWithServer()

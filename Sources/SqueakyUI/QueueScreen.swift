@@ -2,17 +2,6 @@ import Foundation
 import SwiftUI
 import SqueakyCore
 
-/// Whether the NAS answers, and at which address: asked as Squeaky opens,
-/// whenever the Queue page is shown, and with every photo sent.
-public enum NASReach: Equatable {
-    /// The first answer is not in yet.
-    case checking
-    case through(String)
-    case unreachable
-    /// No NAS address in Settings, or nobody with a NAS folder.
-    case notSetUp
-}
-
 /// The photos going up to the NAS now and how far each has got, kept apart
 /// from the model so that their progress redraws only what shows it.
 @MainActor

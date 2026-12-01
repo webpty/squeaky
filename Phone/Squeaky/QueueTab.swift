@@ -115,11 +115,9 @@ struct QueueTab: View {
                 }
             }
             .task {
-                await model.checkNAS()
                 await model.checkBuffer()
             }
             .refreshable {
-                await model.checkNAS()
                 await model.checkBuffer()
             }
         }

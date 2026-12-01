@@ -239,35 +239,3 @@ public enum PhoneFolders {
     }
 }
 
-/// The server on the iPhone (David, 15 November 2026): any folder the Files
-/// app reaches, chosen in Settings: a file server such as the NAS, a USB
-/// drive, or a storage app. The photos' day folders go straight into it.
-public struct NASThroughFiles: NASPort {
-    /// What the phone's person keeps as their server folder: the chosen one.
-    public static let share = "server"
-
-    public init() {}
-
-    public func connect(share: String) async throws -> NASConnection {
-        let chosen: URL
-        do {
-            chosen = try PhoneFolders.open(PhoneFolders.nasKey)
-        } catch {
-            throw NASError.failed(error.localizedDescription)
-        }
-        let problem = await Task.detached { () -> String? in
-            do {
-                _ = try FileManager.default.contentsOfDirectory(atPath: chosen.path)
-                return nil
-            } catch {
-                return error.localizedDescription
-            }
-        }.value
-        if let problem {
-            throw NASError.offline(Words.t("The NAS isn't answering. Check that the Files app is still connected to it.") + " " + problem)
-        }
-        return NASConnection(folder: chosen, address: PhoneFolders.shownName(chosen), ours: false)
-    }
-
-    public func disconnect(_ connection: NASConnection) async {}
-}
