@@ -1,7 +1,6 @@
 {
  " {0} of them without a location.": " Dont {0} sans position.",
  " {0} saved.": " Enregistrées : {0}.",
- ", {0} left": ", encore {0}",
  "1 new track.": "1 nouvelle trace.",
  "1 photo": "1 photo",
  "1 photo is on the NAS.": "1 photo est sur le serveur.",
@@ -46,7 +45,6 @@
  "Choose watch": "Choisir la montre",
  "Choose whose card {0} is.": "Choisissez à qui appartient la carte {0}.",
  "Close": "Fermer",
- "Connect to power: {0} of saving left, the battery has {1}.": "Branchez l'iPhone : il reste {0} d'enregistrement, batterie : {1}.",
  "Connected to server": "Connecté au serveur",
  "Copied": "Copiées",
  "Copy done. Remove the card.": "Copie terminée. Retirez la carte.",
@@ -271,7 +269,6 @@
  "speed: slow": "vitesse : lente",
  "speed: very slow": "vitesse : très lente",
  "track": "trace",
- "tracks": "traces",
  "you": "vous",
  "{0} ahead": "{0} en avance",
  "{0} at {1}": "{0} à {1}",
@@ -358,5 +355,14 @@
  "Mark as copied": "Marquer comme copiées",
  "{0} photos marked as copied": "{0} photos marquées comme copiées",
  "Not marked: the record of copied photos could not be read. {0}": "Rien n'a été marqué : le registre des photos copiées n'a pas pu être lu. {0}",
- "Not marked: the record of copied photos could not be written. {0}": "Rien n'a été marqué : le registre des photos copiées n'a pas pu être enregistré. {0}"
+ "Not marked: the record of copied photos could not be written. {0}": "Rien n'a été marqué : le registre des photos copiées n'a pas pu être enregistré. {0}",
+ "Locations": "Lieux",
+ "Places": "Endroits",
+ "Record this place": "Enregistrer cet endroit",
+ "Finding where you are": "Recherche de votre position",
+ "Add location": "Ajouter un lieu",
+ "Here, now": "Ici, maintenant",
+ "Open Settings": "Ouvrir Réglages",
+ "Location access is off for Squeaky.": "L'accès à la position est désactivé pour Squeaky.",
+ "The phone could not tell where it is: {0}": "Le téléphone n'a pas pu savoir où il est : {0}"
 }

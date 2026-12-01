@@ -240,6 +240,9 @@ public final class AppModel: ObservableObject {
     private var entrySizes: [UUID: Int64] = [:]
     private var sendTimer: Timer?
 
+    /// Places recorded by hand, newest first (1.0.6).
+    @Published public private(set) var spots: [Spot] = []
+    private let spotStore: SpotStoreFile
     public let library: TrackLibrary
     public let thumbnails: MapThumbnails
     private let peopleStore: PeopleStorePort
@@ -289,6 +292,10 @@ public final class AppModel: ObservableObject {
             ?? (queue as? QueueStoreFile).map { SentLogFile(url: $0.url.deletingLastPathComponent().appendingPathComponent("sent.jsonl")) }
             ?? SentLogFile.standard()
         self.photoList = (queue as? QueueStoreFile).map { PhotoListFile.beside($0.url) }
+        self.spotStore = SpotStoreFile(url: ((peopleStore as? PeopleStoreFile)?.url.deletingLastPathComponent()
+            ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Squeaky"))
+            .appendingPathComponent("spots.json"))
+        self.spots = spotStore.load()
         self.sidebarFile = (peopleStore as? PeopleStoreFile)?.url.deletingLastPathComponent().appendingPathComponent("Sidebar.jpg")
         if let sidebarFile, FileManager.default.fileExists(atPath: sidebarFile.path) {
             self.sidebarImage = PlatformImage.load(sidebarFile)
@@ -1017,12 +1024,6 @@ public final class AppModel: ObservableObject {
         // Two fixed lines on the phone, so nothing below moves (0.29.28).
         let first = Words.t("Saving {0} of {1}", (done + 1).formatted(), total.formatted())
         return (first + "\n" + (left.map { Words.t("{0} left", Remaining.text($0)) } ?? " "), nil)
-        var line = Words.t("Saving {0} of {1}", (done + 1).formatted(), total.formatted())
-        guard let left else { return (line, nil) }
-        line += Words.t(", {0} left", Remaining.text(left))
-        guard let battery, battery < left else { return (line, nil) }
-        let warning = Words.t("Connect to power: {0} of saving left, the battery has {1}.", Remaining.text(left), Remaining.text(battery))
-        return (line + ". " + warning, warning)
     }
 
     public func stopSaving() {
@@ -1604,6 +1605,38 @@ public final class AppModel: ObservableObject {
     /// Every photo on the card placed again: after a card is read, a camera
     /// changes, the gap changes, or new tracks arrive. Photos saved earlier
     /// are not: only held ones, and a track card's Recheck (0.27.0).
+    // MARK: Places recorded by hand (1.0.6, David, 1 December 2026)
+
+    /// A place from the phone's location, named once the name comes back.
+    public func addSpot(lat: Double, lon: Double, alt: Double?, at: Date) async {
+        let spot = Spot(lat: lat, lon: lon, alt: alt, at: at)
+        spots.insert(spot, at: 0)
+        try? spotStore.save(spots)
+        guard let name = await placeName(lat: lat, lon: lon), let i = spots.firstIndex(where: { $0.id == spot.id }) else { return }
+        spots[i].name = name
+        try? spotStore.save(spots)
+    }
+
+    public func removeSpot(_ id: UUID) {
+        spots.removeAll { $0.id == id }
+        try? spotStore.save(spots)
+    }
+
+    /// The place given to these photos on the card: they are saved there,
+    /// unless the camera wrote a location of its own.
+    public func giveSpot(_ spot: Spot, to ids: Set<String>) {
+        guard let personId = importPerson else { return }
+        var changed = rows
+        for i in changed.indices where ids.contains(changed[i].id) {
+            let photo = changed[i].photo
+            let camera = photo.model.flatMap { book.camera(personId: personId, model: $0) }
+            changed[i].spot = spot
+            changed[i].placement = Placement.by(spot, photo: photo, camera: camera, zone: .current)
+        }
+        rows = changed
+        Task { await lookUpRowPlaces() }
+    }
+
     public func rematch() {
         guard let personId = importPerson, !rows.isEmpty else { return }
         // One change to the list, not one per photo (see savePhotos).
@@ -1611,7 +1644,8 @@ public final class AppModel: ObservableObject {
         for i in placed.indices {
             let photo = placed[i].photo
             let camera = photo.model.flatMap { book.camera(personId: personId, model: $0) }
-            placed[i].placement = Matcher.place(photo, camera: camera, timeline: timeline, gap: maxGapSeconds)
+            placed[i].placement = placed[i].spot.map { Placement.by($0, photo: photo, camera: camera, zone: .current) }
+                ?? Matcher.place(photo, camera: camera, timeline: timeline, gap: maxGapSeconds)
         }
         rows = placed
         // Placed photos may have moved: their places are asked again.

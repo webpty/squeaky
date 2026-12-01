@@ -4,3 +4,4 @@
 "NSBluetoothAlwaysUsageDescription" = "Squeaky recibe recorridos de la app Geotrac de tu reloj Garmin.";
 "NSBluetoothPeripheralUsageDescription" = "Squeaky recibe recorridos de la app Geotrac de tu reloj Garmin.";
 "NSLocalNetworkUsageDescription" = "Squeaky pasa los recorridos del reloj a los teléfonos de la familia que estén cerca.";
+"NSLocationWhenInUseUsageDescription" = "Squeaky registra dónde estás cuando se lo pides, para la ubicación de tus fotos.";

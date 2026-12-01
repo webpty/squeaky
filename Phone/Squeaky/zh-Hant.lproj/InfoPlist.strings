@@ -4,3 +4,4 @@
 "NSBluetoothAlwaysUsageDescription" = "Squeaky 會接收 Garmin 手錶上 Geotrac app 的軌跡。";
 "NSBluetoothPeripheralUsageDescription" = "Squeaky 會接收 Garmin 手錶上 Geotrac app 的軌跡。";
 "NSLocalNetworkUsageDescription" = "Squeaky 會把手錶的軌跡傳給附近家人的手機。";
+"NSLocationWhenInUseUsageDescription" = "Squeaky 會在你要求時記錄你所在的位置，作為照片的位置。";

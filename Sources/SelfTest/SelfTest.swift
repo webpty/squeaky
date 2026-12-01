@@ -40,6 +40,7 @@ struct SelfTest {
         sdCards(scratch)
         sameTracks()
         matching(scratch)
+        spots(scratch)
         await videos(scratch)
         gpx(scratch)
         if args.count > 1, !args[1].isEmpty { fit(URL(fileURLWithPath: args[1])) }
@@ -723,5 +724,28 @@ extension SelfTest {
         input.markAsFinished()
         await writer.finishWriting()
         return writer.status == .completed
+    }
+}
+
+extension SelfTest {
+    /// Places recorded by hand (1.0.6): kept in their file, and given to a
+    /// photo only when it has no location of its own.
+    static func spots(_ scratch: URL) {
+        let store = SpotStoreFile(url: scratch.appendingPathComponent("spots/spots.json"))
+        let spot = Spot(lat: 8.9824, lon: -79.5199, alt: 12, at: Date(timeIntervalSince1970: 1_796_000_000), name: "Panamá")
+        try? store.save([spot])
+        check("places: kept and read back", store.load() == [spot])
+        let person = UUID()
+        let cam = Camera(personId: person, model: "Canon EOS R5m2", zone: .fromPhoto, offsetSeconds: 0)
+        let bare = photo("2026:12:01 10:00:00", zone: "-05:00")
+        if case .matched(let p) = Placement.by(spot, photo: bare, camera: cam, zone: TimeZone(identifier: "America/Panama")!) {
+            check("places: a photo without a location takes the place, at its own moment",
+                  p.lat == spot.lat && p.lon == spot.lon && p.alt == 12 && p.moment == Date(timeIntervalSince1970: 1_796_137_200))
+        } else {
+            check("places: a photo without a location takes the place", false)
+        }
+        let located = photo("2026:12:01 10:00:00", zone: "-05:00", located: true)
+        check("places: a photo with its own location keeps it",
+              Placement.by(spot, photo: located, camera: cam, zone: .current) == .ownLocation)
     }
 }

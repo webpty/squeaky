@@ -1,7 +1,6 @@
 {
  " {0} of them without a location.": " 其中 {0} 張沒有位置。",
  " {0} saved.": " 已儲存 {0} 張。",
- ", {0} left": "，剩餘 {0}",
  "1 new track.": "1 條新軌跡。",
  "1 photo": "1 張照片",
  "1 photo is on the NAS.": "1 張照片已在伺服器上。",
@@ -46,7 +45,6 @@
  "Choose watch": "選擇手錶",
  "Choose whose card {0} is.": "請選擇 {0} 是誰的記憶卡。",
  "Close": "關閉",
- "Connect to power: {0} of saving left, the battery has {1}.": "請接上電源：儲存還需 {0}，電池剩 {1}。",
  "Connected to server": "已連線到伺服器",
  "Copied": "已複製",
  "Copy done. Remove the card.": "複製完成。請取出記憶卡。",
@@ -271,7 +269,6 @@
  "speed: slow": "速度：慢",
  "speed: very slow": "速度：非常慢",
  "track": "條軌跡",
- "tracks": "條軌跡",
  "you": "你",
  "{0} ahead": "快 {0}",
  "{0} at {1}": "{0} {1}",
@@ -358,5 +355,14 @@
  "Mark as copied": "標記為已複製",
  "{0} photos marked as copied": "已將 {0} 張照片標記為已複製",
  "Not marked: the record of copied photos could not be read. {0}": "未標記：無法讀取已複製照片的紀錄。{0}",
- "Not marked: the record of copied photos could not be written. {0}": "未標記：無法儲存已複製照片的紀錄。{0}"
+ "Not marked: the record of copied photos could not be written. {0}": "未標記：無法儲存已複製照片的紀錄。{0}",
+ "Locations": "位置",
+ "Places": "地點",
+ "Record this place": "記錄此地點",
+ "Finding where you are": "正在尋找你的位置",
+ "Add location": "加入位置",
+ "Here, now": "此地，此刻",
+ "Open Settings": "打開「設定」",
+ "Location access is off for Squeaky.": "Squeaky 的位置存取已關閉。",
+ "The phone could not tell where it is: {0}": "手機無法得知所在位置：{0}"
 }

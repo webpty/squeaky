@@ -181,6 +181,7 @@
 				INFOPLIST_KEY_NSBluetoothPeripheralUsageDescription = "Squeaky receives tracks from the Geotrac app on your Garmin watch.";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Squeaky passes tracks from the watch to family phones nearby.";
 				OTHER_LDFLAGS = "-ObjC";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Squeaky records where you are when you ask it to, for the locations of your photos.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Squeaky adds the photos it saves from your cards.";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Squeaky adds locations to photos in Photos that have none, and checks Photos so it never adds a photo twice.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -212,6 +213,7 @@
 				INFOPLIST_KEY_NSBluetoothPeripheralUsageDescription = "Squeaky receives tracks from the Geotrac app on your Garmin watch.";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Squeaky passes tracks from the watch to family phones nearby.";
 				OTHER_LDFLAGS = "-ObjC";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Squeaky records where you are when you ask it to, for the locations of your photos.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Squeaky adds the photos it saves from your cards.";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Squeaky adds locations to photos in Photos that have none, and checks Photos so it never adds a photo twice.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;

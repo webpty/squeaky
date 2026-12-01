@@ -98,7 +98,7 @@ struct PhoneRoot: View {
     @State private var askGeotracTracks = false
     @Environment(\.scenePhase) private var phase
 
-    enum Tab { case photos, tracks, queue, settings }
+    enum Tab { case photos, locations, queue, settings }
 
     init(model: AppModel) {
         self.model = model
@@ -106,7 +106,7 @@ struct PhoneRoot: View {
         #if DEBUG
         // Opens on a tab, for pictures of the screens in the simulator.
         if let i = CommandLine.arguments.firstIndex(of: "--tab"), CommandLine.arguments.count > i + 1 {
-            let tabs: [String: Tab] = ["photos": .photos, "tracks": .tracks, "queue": .queue, "settings": .settings]
+            let tabs: [String: Tab] = ["photos": .photos, "locations": .locations, "queue": .queue, "settings": .settings]
             _tab = State(initialValue: tabs[CommandLine.arguments[i + 1]] ?? .photos)
         }
         #endif
@@ -122,12 +122,10 @@ struct PhoneRoot: View {
             PhotosTab(model: model)
                 .tabItem { Label(Words.t("Photos"), systemImage: "photo.on.rectangle") }
                 .tag(Tab.photos)
-            // Only while Geotrac's tracks are used (0.34.21, David).
-            if model.useGeotracTracks {
-                TracksTab(model: model)
-                    .tabItem { Label(Words.t("Tracks"), systemImage: "point.topleft.down.to.point.bottomright.curvepath") }
-                    .tag(Tab.tracks)
-            }
+            // For everyone (1.0.6, David): Places too, with Geotrac's tracks off.
+            LocationsTab(model: model)
+                .tabItem { Label(Words.t("Locations"), systemImage: "point.topleft.down.to.point.bottomright.curvepath") }
+                .tag(Tab.locations)
             QueueTab(model: model)
                 .tabItem { Label(Words.t("Queue"), systemImage: "arrow.up.circle") }
                 .tag(Tab.queue)
@@ -135,9 +133,6 @@ struct PhoneRoot: View {
                 .tabItem { Label(Words.t("Settings"), systemImage: "gearshape") }
                 .tag(Tab.settings)
         }
-        }
-        .onChange(of: model.useGeotracTracks) { _, on in
-            if !on, tab == .tracks { tab = .photos }
         }
         // Every switch green when on (0.34.5, David).
         .toggleStyle(SwitchToggleStyle(tint: .green))

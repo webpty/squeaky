@@ -175,6 +175,8 @@ public struct ImportRow: Identifiable, Codable, Equatable, Sendable {
     public var placement: Placement?
     /// Chosen for a photo in review: import it all the same, with no location.
     public var withoutLocation = false
+    /// A place given to it with Add location (1.0.6): it wins over the tracks.
+    public var spot: Spot?
     public var id: String { photo.id }
 
     public init(photo: ScannedPhoto, status: ImportStatus, ticked: Bool, placement: Placement? = nil, withoutLocation: Bool = false) {

@@ -4,12 +4,13 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
-/// The watch's tracks, from the track service.
-struct TracksTab: View {
+/// The watch's tracks, from the track service: the Tracks part of the
+/// Locations page.
+struct TracksList: View {
     @ObservedObject var model: AppModel
     @ObservedObject var maps: MapThumbnails
     @State private var importing = false
-    @State private var path: [String] = []
+    @Binding var path: [String]
 
     /// GPX and FIT files; any file where the phone knows neither.
     static let trackFiles: [UTType] = {
@@ -17,13 +18,13 @@ struct TracksTab: View {
         return known.count == 2 ? known : [.data]
     }()
 
-    init(model: AppModel) {
+    init(model: AppModel, path: Binding<[String]>) {
         self.model = model
         self.maps = model.thumbnails
+        self._path = path
     }
 
     var body: some View {
-        NavigationStack(path: $path) {
             List {
                 // Plain words above the list, no box: it looked like a field (0.29.30).
                 Section {
@@ -72,17 +73,10 @@ struct TracksTab: View {
                 }
             }
             .listSectionSpacing(.compact)
-            .navigationDestination(for: String.self) { id in
-                if let track = model.tracks.first(where: { $0.id == id }) { TrackMapPage(model: model, track: track) }
-            }
             .contentMargins(.top, 4, for: .scrollContent)
             .scrollContentBackground(.hidden)
-            // The last card's photo behind every tab, veiled (0.29.5, David, 16 November 2026).
-            .background(Backdrop(image: model.sidebarImage))
-            .navigationBarTitleDisplayMode(.inline)
             // Refresh at the top right (0.29.7, David, 16 November 2026).
             .toolbar {
-                PageTitle(title: Words.t("Tracks"))
                 // A GPX or FIT file from the Files list, sent to the service as on the Mac (0.29.30).
                 // Only a key that may add tracks has it; a read-only key never sees it (0.34.21, David).
                 if model.serviceKeySaved, model.role == .owner {
@@ -120,7 +114,6 @@ struct TracksTab: View {
                 case .failure(let error): model.tracksLine = error.localizedDescription
                 }
             }
-        }
     }
 
     /// "12 Nov 2026, 15:57 · 3 h 10 min · 8.4 km".

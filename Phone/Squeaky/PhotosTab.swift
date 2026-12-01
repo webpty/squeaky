@@ -24,6 +24,12 @@ struct PhotosTab: View {
     @State private var listFrame: CGRect = .zero
     @State private var rolling: Task<Void, Never>?
     @State private var viewing: Viewing?
+    // Add location (1.0.6, David, 1 December 2026).
+    @StateObject private var finder = SpotFinder()
+    @State private var choosingSpot = false
+    @State private var locating = false
+    @State private var locationRefused = false
+    @State private var locationProblem: String?
 
     var body: some View {
         NavigationStack {
@@ -89,6 +95,12 @@ struct PhotosTab: View {
                                 HStack(spacing: 10) { saveButtons }
                                 VStack(spacing: 10) { saveButtons }
                             }
+                            // A place for the selected photos, from the phone or Places (1.0.6, David).
+                            Button(Words.t("Add location")) { choosingSpot = true }
+                                .buttonStyle(WideButton(.grey))
+                                .disabled(selected.isEmpty || model.saving || model.photosBusy || locating)
+                            if locating { StatusRow(text: Words.t("Finding where you are"), busy: true) }
+                            if let locationProblem { StatusRow(text: locationProblem, busy: false) }
                             // Copied before Squeaky's record: marked, nothing copied (0.34.16, David).
                             Button(Words.t("Mark as copied")) { model.markCopied() }
                                 .buttonStyle(WideButton(.grey))
@@ -206,6 +218,41 @@ struct PhotosTab: View {
         // Apart from the Files list above: two on one view and neither opens.
         .sheet(isPresented: Binding(get: { model.askingWhose != nil }, set: { if !$0 { model.askingWhose = nil } })) {
             WhoseCard(model: model)
+        }
+        // A centred choice, never an arrow popup (David, 30 November 2026).
+        .alert(Words.t("Add location"), isPresented: $choosingSpot) {
+            Button(Words.t("Here, now")) { Task { await giveHere() } }
+            ForEach(model.spots.prefix(8)) { spot in
+                Button(PlacesList.title(spot)) { model.giveSpot(spot, to: selected) }
+            }
+            Button(Words.t("Cancel"), role: .cancel) {}
+        }
+        .alert(Words.t("Location access is off for Squeaky."), isPresented: $locationRefused) {
+            Button(Words.t("Cancel"), role: .cancel) {}
+            Button(Words.t("Open Settings")) {
+                if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+            }
+        }
+    }
+
+    /// The photos selected now.
+    var selected: Set<String> { Set(model.choosable.filter(\.ticked).map(\.id)) }
+
+    /// The phone's location now, kept in Places and given to the selected photos.
+    func giveHere() async {
+        let ids = selected
+        locating = true
+        locationProblem = nil
+        defer { locating = false }
+        do {
+            let here = try await finder.current()
+            await model.addSpot(lat: here.coordinate.latitude, lon: here.coordinate.longitude,
+                                alt: here.verticalAccuracy >= 0 ? here.altitude : nil, at: here.timestamp)
+            if let spot = model.spots.first { model.giveSpot(spot, to: ids) }
+        } catch SpotFinder.Failure.refused {
+            locationRefused = true
+        } catch {
+            locationProblem = Words.t("The phone could not tell where it is: {0}", error.localizedDescription)
         }
     }
 

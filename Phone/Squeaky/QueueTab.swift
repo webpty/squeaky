@@ -47,7 +47,7 @@ struct QueueTab: View {
                 }
                 Section {
                     // Which way photos go now (0.30.0, David).
-                    if let route = model.sendRoute {
+                    if model.sendRoute != nil {
                         Text(Words.t("Connected to server"))
                     }
                     if let note = model.backgroundNote { StatusRow(text: note, busy: false) }

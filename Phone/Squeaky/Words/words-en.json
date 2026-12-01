@@ -1,7 +1,6 @@
 {
  " {0} of them without a location.": " {0} of them without a location.",
  " {0} saved.": " {0} saved.",
- ", {0} left": ", {0} left",
  "1 new track.": "1 new track.",
  "1 photo": "1 photo",
  "1 photo is on the NAS.": "1 photo is on the server.",
@@ -46,7 +45,6 @@
  "Choose watch": "Choose watch",
  "Choose whose card {0} is.": "Choose whose card {0} is.",
  "Close": "Close",
- "Connect to power: {0} of saving left, the battery has {1}.": "Connect to power: {0} of saving left, the battery has {1}.",
  "Connected to server": "Connected to server",
  "Copied": "Copied",
  "Copy done. Remove the card.": "Copy done. Remove the card.",
@@ -271,7 +269,6 @@
  "speed: slow": "speed: slow",
  "speed: very slow": "speed: very slow",
  "track": "track",
- "tracks": "tracks",
  "you": "you",
  "{0} ahead": "{0} ahead",
  "{0} at {1}": "{0} at {1}",
@@ -358,5 +355,14 @@
  "Mark as copied": "Mark as copied",
  "{0} photos marked as copied": "{0} photos marked as copied",
  "Not marked: the record of copied photos could not be read. {0}": "Not marked: the record of copied photos could not be read. {0}",
- "Not marked: the record of copied photos could not be written. {0}": "Not marked: the record of copied photos could not be written. {0}"
+ "Not marked: the record of copied photos could not be written. {0}": "Not marked: the record of copied photos could not be written. {0}",
+ "Locations": "Locations",
+ "Places": "Places",
+ "Record this place": "Record this place",
+ "Finding where you are": "Finding where you are",
+ "Add location": "Add location",
+ "Here, now": "Here, now",
+ "Open Settings": "Open Settings",
+ "Location access is off for Squeaky.": "Location access is off for Squeaky.",
+ "The phone could not tell where it is: {0}": "The phone could not tell where it is: {0}"
 }
