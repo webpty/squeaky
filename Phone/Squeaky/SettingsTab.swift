@@ -38,14 +38,14 @@ struct SettingsTab: View {
                 // the figure itself tells nothing, and it drifts). Set by the offset code.
                 Section(Words.t("Cameras")) {
                     if let owner {
-                        ForEach(model.book.cameras(of: owner.id)) { CameraLine(camera: $0) }
+                        ForEach(model.book.cameras(of: owner.id)) { CameraLine(camera: $0) { showingCode = true } }
                     }
                     Button(Words.t("Show offset code")) { showingCode = true }
                         .buttonStyle(WideButton(.grey)).buttonRow()
                 }.cardRows()
                 if !model.book.cameras(of: PhoneFolders.othersId).isEmpty {
                     Section(Words.t("Other cameras")) {
-                        ForEach(model.book.cameras(of: PhoneFolders.othersId)) { CameraLine(camera: $0) }
+                        ForEach(model.book.cameras(of: PhoneFolders.othersId)) { CameraLine(camera: $0) { showingCode = true } }
                     }.cardRows()
                 }
                 // Each SD card read, and who it belongs to; changed only here (0.29.19).
@@ -175,16 +175,20 @@ struct SettingsTab: View {
 /// once its offset is set, else "Not set" (0.29.30, David, 17 November 2026).
 struct CameraLine: View {
     let camera: Camera
+    /// Opens the offset code (1.0.7, David: "Set" in place of "Not set").
+    let set: () -> Void
 
     var body: some View {
         HStack {
-            Text(camera.model)
+            Text(camera.model).lineLimit(1)
             Spacer()
             if camera.offsetSeconds != nil {
                 Text(Words.t("Offset")).foregroundStyle(.secondary)
                 Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).imageScale(.small)
             } else {
-                Text(Words.t("Not set")).foregroundStyle(.secondary)
+                Button(Words.t("Set"), action: set)
+                    .buttonStyle(.borderedProminent).tint(.heroBlue)
+                    .controlSize(.small).lineLimit(1)
             }
         }
     }

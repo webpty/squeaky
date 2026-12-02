@@ -49,6 +49,21 @@ public actor TrackLibrary {
         try store.saveIndex(all)
     }
 
+    /// Watch tracks renamed where `rename` gives a new name (1.0.7: names
+    /// made with an empty person's name). True when any changed.
+    @discardableResult
+    public func renameWatchTracks(_ rename: (String) -> String?) -> Bool {
+        var changed = false
+        for i in all.indices where all[i].source == .watch {
+            if let new = rename(all[i].name), new != all[i].name {
+                all[i].name = new
+                changed = true
+            }
+        }
+        if changed { try? save() }
+        return changed
+    }
+
     private func startingNear(_ date: Date) -> Track? {
         all.filter(\.isListed).first { abs($0.start.timeIntervalSince(date)) <= sameStartSeconds }
     }

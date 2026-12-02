@@ -452,6 +452,7 @@ public final class AppModel: ObservableObject {
         Task {
             await publishAllHistory()
         }
+        await library.renameWatchTracks(Self.unnamedWatchTrack)
         tracks = await library.listed()
         trackPlaces = TrackPlaces.load(TrackPlaces.file(beside: (peopleStore as? PeopleStoreFile)?.url))
         await refresh()
@@ -1831,8 +1832,8 @@ public final class AppModel: ObservableObject {
     public func recheckPhotos(for track: Track) async {
         guard !tracksBusy, !saving, !placingLater else { return }
         guard let done = await placeLater(within: track.start...track.end) else { return }
-        tracksLine = done.tried == 0 ? Words.t("No photos without a location from {0}.", track.name)
-            : Words.t("{0} of {1} photos from {2} now have their location.", done.placed, done.tried, track.name)
+        tracksLine = done.tried == 0 ? Words.t("No photos without a location from {0}.", trackTitle(track))
+            : Words.t("{0} of {1} photos from {2} now have their location.", done.placed, done.tried, trackTitle(track))
     }
 
     // MARK: The NAS
@@ -2304,7 +2305,7 @@ public final class AppModel: ObservableObject {
 
     /// This phone's person, for "From David's fēnix watch".
     public var ownerName: String? {
-        macOwner.flatMap { book.person($0)?.name }
+        macOwner.flatMap { book.person($0)?.name }.flatMap { $0.trimmingCharacters(in: .whitespaces).isEmpty ? nil : $0 }
     }
 
     /// A whole track from the watch into the library, used for matching at
@@ -2342,6 +2343,17 @@ public final class AppModel: ObservableObject {
 
     public var hasWaitingTracks: Bool {
         get async { await library.waitingCount > 0 }
+    }
+
+    /// "From 's fēnix watch", made while the phone's person had no name,
+    /// becomes "From the fēnix watch" (1.0.7).
+    static func unnamedWatchTrack(_ name: String) -> String? {
+        let template = Words.t("From {0}'s {1} watch", "", "\u{1}")
+        guard let mark = template.range(of: "\u{1}") else { return nil }
+        let before = String(template[..<mark.lowerBound]), after = String(template[mark.upperBound...])
+        guard name.hasPrefix(before), name.hasSuffix(after), name.count > before.count + after.count else { return nil }
+        let model = String(name.dropFirst(before.count).dropLast(after.count))
+        return Words.t("From the {0} watch", model)
     }
 
     /// "fēnix" from "fēnix 9 Pro - inReach, 51mm".
