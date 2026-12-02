@@ -38,14 +38,16 @@ struct SettingsTab: View {
                 // the figure itself tells nothing, and it drifts). Set by the offset code.
                 Section(Words.t("Cameras")) {
                     if let owner {
-                        ForEach(model.book.cameras(of: owner.id)) { CameraLine(camera: $0) { showingCode = true } }
+                        let mine = model.book.cameras(of: owner.id)
+                        ForEach(mine) { CameraLine(camera: $0, among: mine) { showingCode = true } }
                     }
                     Button(Words.t("Show offset code")) { showingCode = true }
                         .buttonStyle(WideButton(.grey)).buttonRow()
                 }.cardRows()
                 if !model.book.cameras(of: PhoneFolders.othersId).isEmpty {
                     Section(Words.t("Other cameras")) {
-                        ForEach(model.book.cameras(of: PhoneFolders.othersId)) { CameraLine(camera: $0) { showingCode = true } }
+                        let others = model.book.cameras(of: PhoneFolders.othersId)
+                        ForEach(others) { CameraLine(camera: $0, among: others) { showingCode = true } }
                     }.cardRows()
                 }
                 // Each SD card read, and who it belongs to; changed only here (0.29.19).
@@ -57,7 +59,9 @@ struct SettingsTab: View {
                                 HStack {
                                     Text(card.name).lineLimit(1)
                                     Spacer()
-                                    Text(card.personId == PhoneFolders.othersId ? Words.t("Belongs to someone else") : Words.t("Belongs to you"))
+                                    // Named by the owner of its cameras on the server (1.0.7, David).
+                                    Text(card.personId != PhoneFolders.othersId ? Words.t("Belongs to you")
+                                         : model.cardOwnerName(card.id).map { Words.t("Belongs to {0}", $0) } ?? Words.t("Belongs to someone else"))
                                         .foregroundStyle(.secondary).lineLimit(1)
                                 }
                                 HStack(spacing: 12) {
@@ -175,12 +179,14 @@ struct SettingsTab: View {
 /// once its offset is set, else "Not set" (0.29.30, David, 17 November 2026).
 struct CameraLine: View {
     let camera: Camera
+    /// The cameras listed with it: two of one model are told apart by their serial numbers (1.0.7).
+    let among: [Camera]
     /// Opens the offset code (1.0.7, David: "Set" in place of "Not set").
     let set: () -> Void
 
     var body: some View {
         HStack {
-            Text(camera.model).lineLimit(1)
+            Text(name).lineLimit(1)
             Spacer()
             if camera.offsetSeconds != nil {
                 Text(Words.t("Offset")).foregroundStyle(.secondary)
@@ -191,6 +197,12 @@ struct CameraLine: View {
                     .controlSize(.small).lineLimit(1)
             }
         }
+    }
+
+    private var name: String {
+        guard let serial = camera.serial,
+              among.contains(where: { $0.id != camera.id && $0.model == camera.model }) else { return camera.model }
+        return "\(camera.model) (…\(serial.suffix(4)))"
     }
 }
 

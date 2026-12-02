@@ -1334,6 +1334,8 @@ public final class AppModel: ObservableObject {
             let past = ((try? history.load(personId)) ?? []) + (copy?.entries ?? [])
             guard readingRound == round, self.source?.id == source.id else { return }
             addCameras(photos, personId: personId)
+            noteCardCameras(source.id, photos)
+            Task { await self.syncSharedCameras() }
             var known = past
             known += photos.filter { heif.contains($0.key) }.map {
                 HistoryEntry(fileName: $0.fileName, size: $0.size, taken: $0.taken, subSeconds: $0.subSeconds, imported: Date())
@@ -1455,7 +1457,7 @@ public final class AppModel: ObservableObject {
         for (photo, moment) in found {
             // The photo of the code is left out: never shown, copied or sent (0.31.9, David).
             offsetCodeFrames.insert(Self.frameKey(photo))
-            guard let model = photo.model, var camera = book.camera(personId: personId, model: model),
+            guard var camera = book.camera(personId: personId, of: photo),
                   let offset = Moments.exactOffset(placing: photo, camera: camera, at: moment) else { continue }
             let known = camera.readings.contains { abs($0.at.timeIntervalSince(moment)) < 60 && abs($0.offset - offset) < 0.005 }
             camera.add(ClockReading(at: moment, offset: offset))
@@ -1586,7 +1588,7 @@ public final class AppModel: ObservableObject {
     /// Seconds to move a photo's dates by: the camera's error, when its clock
     /// is out by at least the setting; else 0, and the photo's dates stay.
     public func dateShift(_ photo: ScannedPhoto, personId: UUID) -> Int {
-        guard let offset = photo.model.flatMap({ book.camera(personId: personId, model: $0) })?.offsetSeconds,
+        guard let offset = book.camera(personId: personId, of: photo)?.offsetSeconds,
               abs(offset) >= clockFixMinutes * 60 else { return 0 }
         return -offset
     }
@@ -1630,7 +1632,7 @@ public final class AppModel: ObservableObject {
         var changed = rows
         for i in changed.indices where ids.contains(changed[i].id) {
             let photo = changed[i].photo
-            let camera = photo.model.flatMap { book.camera(personId: personId, model: $0) }
+            let camera = book.camera(personId: personId, of: photo)
             changed[i].spot = spot
             changed[i].placement = Placement.by(spot, photo: photo, camera: camera, zone: .current)
         }
@@ -1644,7 +1646,7 @@ public final class AppModel: ObservableObject {
         var placed = rows
         for i in placed.indices {
             let photo = placed[i].photo
-            let camera = photo.model.flatMap { book.camera(personId: personId, model: $0) }
+            let camera = book.camera(personId: personId, of: photo)
             placed[i].placement = placed[i].spot.map { Placement.by($0, photo: photo, camera: camera, zone: .current) }
                 ?? Matcher.place(photo, camera: camera, timeline: timeline, gap: maxGapSeconds)
         }
@@ -1754,7 +1756,7 @@ public final class AppModel: ObservableObject {
         for entry in entries {
             // Moved or removed since, by its owner or after 30 days on the NAS: nothing to place.
             guard FileManager.default.fileExists(atPath: entry.localPath) else { continue }
-            let camera = entry.model.flatMap { book.camera(personId: entry.personId, model: $0) }
+            let camera = entry.model.flatMap { book.camera(personId: entry.personId, model: $0, serial: entry.serial) }
             let wanted: Bool
             if let paths {
                 wanted = paths.contains(entry.localPath)
@@ -1949,6 +1951,7 @@ public final class AppModel: ObservableObject {
         if bufferClient != nil {
             syncActivity = Words.t("Reading the sync list from the server")
             for person in people { if let why = await syncThroughBuffer(person.id) { problem = why } }
+            if let why = await syncSharedCameras() { problem = why }
             syncActivity = nil
         } else {
             problem = Words.t("No server key.")
@@ -1964,6 +1967,91 @@ public final class AppModel: ObservableObject {
     /// This device's cameras for a person, with their offsets, put on the server.
     public func publishCameras(_ personId: UUID) async {
         await shareWithServer()
+    }
+
+    // MARK: Cameras shared by everyone on the server (1.0.7, David, 2 December 2026)
+
+    /// This phone's person's name on the server ("amanda"), from its status.
+    var serverPerson: String? {
+        get { defaults.string(forKey: "serverPerson") }
+        set { defaults.set(newValue, forKey: "serverPerson") }
+    }
+
+    /// Whose each camera is, by serial number, as the shared list says.
+    @Published public private(set) var cameraOwners: [String: String] =
+        UserDefaults.standard.dictionary(forKey: "cameraOwners") as? [String: String] ?? [:]
+
+    /// The serial numbers of the cameras whose photos are on each card.
+    private var cardSerials: [String: [String]] {
+        get { defaults.dictionary(forKey: "cardSerials") as? [String: [String]] ?? [:] }
+        set { defaults.set(newValue, forKey: "cardSerials") }
+    }
+
+    func noteCardCameras(_ cardId: String, _ photos: [ScannedPhoto]) {
+        let serials = Set(photos.compactMap(\.serial)).sorted()
+        guard !serials.isEmpty, cardSerials[cardId] != serials else { return }
+        cardSerials[cardId] = serials
+    }
+
+    /// Whose a card is, by the owner of the cameras on it: "Amanda".
+    public func cardOwnerName(_ cardId: String) -> String? {
+        let me = serverPerson
+        return (cardSerials[cardId] ?? []).lazy.compactMap { self.cameraOwners[$0] }
+            .first { $0 != me }.map(SharedCameras.shown)
+    }
+
+    private var sharingCameras = false
+
+    /// The shared list read, newer offsets taken for every camera here with a
+    /// serial number (Other cameras too), and this phone's own written back
+    /// when anything is new. Nil when it went well; else why not.
+    @discardableResult
+    func syncSharedCameras() async -> String? {
+        guard let client = bufferClient, !sharingCameras else { return nil }
+        sharingCameras = true
+        defer { sharingCameras = false }
+        let name = "cameras.json"
+        do {
+            if serverPerson == nil {
+                let status = try await client.status()
+                if status.role == "sender" { serverPerson = status.person }
+            }
+            let theirs = try await client.readShared(name).map(SharedCameras.decode)?.cameras ?? []
+            // Offsets set more recently elsewhere, taken here.
+            var next = book
+            var taken = false
+            for entry in theirs {
+                for mine in next.cameras where mine.serial != nil && mine.serial == entry.camera.serial {
+                    guard SharedCameras.newer(entry.camera, than: mine) else { continue }
+                    next.save(SharedCameras.taking(entry.camera, into: mine))
+                    taken = true
+                }
+            }
+            if taken {
+                store { $0 = next }
+                rematch()
+            }
+            // This phone's: its person's cameras claimed, everyone's offsets offered.
+            let me = serverPerson
+            let mine = book.cameras.filter { $0.serial != nil }.map {
+                SharedCameras.Entry(owner: $0.personId == macOwner ? me : nil, camera: $0)
+            }
+            let merged = SharedCameras.merge(theirs, mine)
+            var owners: [String: String] = [:]
+            for entry in merged { if let owner = entry.owner { owners[entry.serial] = owner } }
+            if owners != cameraOwners {
+                cameraOwners = owners
+                defaults.set(owners, forKey: "cameraOwners")
+            }
+            func stamp(_ list: [SharedCameras.Entry]) -> [String] {
+                list.map { "\($0.serial)|\($0.owner ?? "")|\($0.camera.offsetDate.timeIntervalSince1970)" }.sorted()
+            }
+            guard stamp(merged) != stamp(SharedCameras.merge(theirs, [])) else { return nil }
+            try await client.writeShared(name, SharedCameras.encode(.init(cameras: merged, updatedAt: Date())))
+            return nil
+        } catch {
+            return error.localizedDescription
+        }
     }
 
     // MARK: The server's sync files, kept here (0.29.12, David: "whats the point of having
@@ -2033,7 +2121,7 @@ public final class AppModel: ObservableObject {
         let own = (try? history.load(personId)) ?? []
         let entries = ServerList.union(copy.entries, own)
         let cameras = ServerList.newest(copy.cameras + book.cameras(of: personId).filter { $0.offsetSeconds != nil })
-        func stamp(_ list: [Camera]) -> [String] { list.map { "\($0.model)=\($0.offsetDate.timeIntervalSince1970)" }.sorted() }
+        func stamp(_ list: [Camera]) -> [String] { list.map { "\($0.model)|\($0.serial ?? "")=\($0.offsetDate.timeIntervalSince1970)" }.sorted() }
         if personId == linePerson, let theirs, theirs.updatedAt > (lastSave?.at ?? .distantPast) {
             lastSave = ServerList.LastSave(byPhone: theirs.updatedBy == "iphone", at: theirs.updatedAt, count: theirs.entries.count)
         }
@@ -2073,15 +2161,16 @@ public final class AppModel: ObservableObject {
         var taken = false
         var next = book
         for theirs in shared {
-            if var mine = next.camera(personId: personId, model: theirs.model) {
+            if var mine = next.camera(personId: personId, model: theirs.model, serial: theirs.serial) {
                 guard mine.offsetSeconds == nil || theirs.offsetDate > mine.offsetDate else { continue }
                 mine.offsetSeconds = theirs.offsetSeconds
                 mine.readings = theirs.readings
                 mine.offsetSet = theirs.offsetDate
                 if mine.zone == .notSet { mine.zone = theirs.zone }
+                if mine.serial == nil { mine.serial = theirs.serial }
                 next.save(mine)
             } else {
-                var added = Camera(personId: personId, model: theirs.model, zone: theirs.zone, offsetSeconds: theirs.offsetSeconds)
+                var added = Camera(personId: personId, model: theirs.model, serial: theirs.serial, zone: theirs.zone, offsetSeconds: theirs.offsetSeconds)
                 added.readings = theirs.readings
                 added.offsetSet = theirs.offsetDate
                 next.save(added)
@@ -2147,9 +2236,22 @@ public final class AppModel: ObservableObject {
     /// Each camera on a card the phone has not seen, added for its person,
     /// its zone from the photos; its offset comes from the offset code.
     func addCameras(_ photos: [ScannedPhoto], personId: UUID) {
-        let models = Set(photos.compactMap(\.model)).sorted()
-        for model in models where book.camera(personId: personId, model: model) == nil {
-            save(Camera(personId: personId, model: model, zone: .fromPhoto))
+        // Each body once: by its serial number when its photos carry one (1.0.7).
+        var bodies: [String: (model: String, serial: String?)] = [:]
+        for photo in photos {
+            guard let model = photo.model else { continue }
+            bodies["\(model.lowercased())|\(photo.serial ?? "")"] = (model, photo.serial)
+        }
+        for (_, body) in bodies.sorted(by: { $0.key < $1.key }) {
+            if var known = book.camera(personId: personId, model: body.model, serial: body.serial) {
+                // A camera known by its model alone takes on its number.
+                if known.serial == nil, let serial = body.serial {
+                    known.serial = serial
+                    save(known)
+                }
+            } else {
+                save(Camera(personId: personId, model: body.model, serial: body.serial, zone: .fromPhoto))
+            }
         }
     }
 
@@ -2555,6 +2657,7 @@ extension AppModel {
         do {
             let status = try await client.status()
             bufferWaiting = status.waiting
+            if status.role == "sender" { serverPerson = status.person }
             bufferAsked = (Date(), status.atHome)
             // No line when it works: the green tick says so (1.0.4, David).
             bufferLine = ""

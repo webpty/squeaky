@@ -8,7 +8,7 @@ import Foundation
 public struct CardReadMemory: Sendable {
     /// Raised whenever what is read from a photo changes, so every card is read
     /// afresh once rather than trusting what an older reader made of it.
-    public static let reader = 1
+    public static let reader = 2
 
     /// A file's size and modification date, as the card reports them.
     public struct Stamp: Codable, Equatable, Sendable {

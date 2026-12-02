@@ -87,11 +87,13 @@ public enum ServerList {
 
     public static func newest(_ cameras: [Camera]) -> [Camera] {
         var by: [String: Camera] = [:]
+        // Each body once: by model and serial number (1.0.7).
         for c in cameras where c.offsetSeconds != nil {
-            if let known = by[c.model], known.offsetDate >= c.offsetDate { continue }
-            by[c.model] = c
+            let key = c.model + "|" + (c.serial ?? "")
+            if let known = by[key], known.offsetDate >= c.offsetDate { continue }
+            by[key] = c
         }
-        return by.values.sorted { $0.model < $1.model }
+        return by.values.sorted { ($0.model, $0.serial ?? "") < ($1.model, $1.serial ?? "") }
     }
 
     static let coder: (JSONEncoder, JSONDecoder) = {

@@ -41,6 +41,7 @@ struct SelfTest {
         sameTracks()
         matching(scratch)
         spots(scratch)
+        sharedCameras()
         await videos(scratch)
         gpx(scratch)
         if args.count > 1, !args[1].isEmpty { fit(URL(fileURLWithPath: args[1])) }
@@ -730,6 +731,29 @@ extension SelfTest {
 extension SelfTest {
     /// Places recorded by hand (1.0.6): kept in their file, and given to a
     /// photo only when it has no location of its own.
+    static func sharedCameras() {
+        let me = UUID(), others = UUID()
+        var old = Camera(personId: others, model: "Canon EOS R5m2", serial: "111", zone: .fromPhoto, offsetSeconds: 5)
+        old.offsetSet = Date(timeIntervalSince1970: 1000)
+        var fresh = Camera(personId: me, model: "Canon EOS R5m2", serial: "111", zone: .fromPhoto, offsetSeconds: 9)
+        fresh.offsetSet = Date(timeIntervalSince1970: 2000)
+        let unset = Camera(personId: me, model: "Canon EOS R7", serial: "222", zone: .fromPhoto)
+        let theirs = [SharedCameras.Entry(owner: "amanda", camera: fresh)]
+        let mine = [SharedCameras.Entry(owner: nil, camera: old), SharedCameras.Entry(owner: "david", camera: unset)]
+        let merged = SharedCameras.merge(theirs, mine)
+        check("shared cameras: the newest offset wins, the owner stays",
+              merged.count == 2 && merged[0].camera.offsetSeconds == 9 && merged[0].owner == "amanda" && merged[1].owner == "david")
+        let claimed = SharedCameras.merge([SharedCameras.Entry(owner: nil, camera: old)], [SharedCameras.Entry(owner: "amanda", camera: old)])
+        check("shared cameras: an owner's phone claims its camera", claimed.first?.owner == "amanda")
+        check("shared cameras: names shown capitalised", SharedCameras.shown("amanda") == "Amanda")
+        var book = PeopleBook()
+        let bare = Camera(personId: me, model: "Canon EOS R5m2", zone: .fromPhoto)
+        let second = Camera(personId: me, model: "Canon EOS R5m2", serial: "333", zone: .fromPhoto)
+        book.cameras = [second, bare]
+        check("cameras by serial: the body with that number", book.camera(personId: me, model: "Canon EOS R5m2", serial: "333")?.id == second.id)
+        check("cameras by serial: else one known by model alone", book.camera(personId: me, model: "Canon EOS R5m2", serial: "444")?.id == bare.id)
+    }
+
     static func spots(_ scratch: URL) {
         let store = SpotStoreFile(url: scratch.appendingPathComponent("spots/spots.json"))
         let spot = Spot(lat: 8.9824, lon: -79.5199, alt: 12, at: Date(timeIntervalSince1970: 1_796_000_000), name: "Panamá")

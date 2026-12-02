@@ -46,6 +46,8 @@ public enum NativeMetadata {
         public var model: String?
         public var lens: String?
         public var lensSerial: String?
+        /// The camera body's serial number (1.0.7): one camera across cards and phones.
+        public var serial: String?
         public var firmware: String?
         public var lat: Double?
         public var lon: Double?
@@ -72,6 +74,7 @@ public enum NativeMetadata {
             d.zone = ifd.string(0x9011) ?? ifd.string(0x9010)
             d.lens = ifd.string(0xA434)
             d.lensSerial = ifd.string(0xA435)
+            d.serial = ifd.string(0xA431)?.trimmingCharacters(in: .whitespaces).nilIfEmpty
         }
         if let x = layout.maker, let ifd = x.0.ifd(at: x.1) {
             d.firmware = Firmware.version([ifd.string(0x0007)])
@@ -124,6 +127,7 @@ public enum NativeMetadata {
         d.subSeconds = (exif[kCGImagePropertyExifSubsecTimeOriginal] as? String) ?? (exif[kCGImagePropertyExifSubsecTimeOriginal]).map { "\($0)" }
         d.zone = (exif[kCGImagePropertyExifOffsetTimeOriginal] as? String) ?? (exif[kCGImagePropertyExifOffsetTime] as? String)
         d.model = (tiff[kCGImagePropertyTIFFModel] as? String)?.trimmingCharacters(in: .whitespaces)
+        d.serial = (exif[kCGImagePropertyExifBodySerialNumber] as? String)?.trimmingCharacters(in: .whitespaces).nilIfEmpty
         return d
     }
 
@@ -140,6 +144,7 @@ public enum NativeMetadata {
                                     ownLat: located ? d.lat : nil, ownLon: located ? d.lon : nil,
                                     firmware: d.firmware, lens: d.lens, lensSerial: d.lensSerial))
             out[out.count - 1].drive = d.drive
+            out[out.count - 1].serial = d.serial
             out[out.count - 1].duration = d.duration
             if (i + 1) % 25 == 0 || i + 1 == files.count { progress(i + 1) }
         }
@@ -878,4 +883,9 @@ struct Layout {
             return NativeMetadata.Patch(offset: offset, bytes: out)
         }
     }
+}
+
+extension String {
+    /// Nil for an empty string.
+    var nilIfEmpty: String? { isEmpty ? nil : self }
 }

@@ -10,6 +10,8 @@ public struct BufferStatus: Decodable, Equatable, Sendable {
     public var waiting: Int
     /// This device is on the home's connection: the NAS fetches from the same address.
     public var atHome: Bool
+    /// The key's person on the server, its NAS user name ("amanda"), from v2 (1.0.7).
+    public var person: String?
 }
 
 public enum BufferError: LocalizedError, Equatable {
@@ -52,7 +54,7 @@ public struct BufferClient: Sendable {
         let data: Data
         let response: URLResponse
         do {
-            (data, response) = try await URLSession.shared.data(for: request("v1/status"))
+            (data, response) = try await URLSession.shared.data(for: request("v2/status"))
             NetHealth.shared.through()
         } catch {
             NetHealth.shared.failed(error)
@@ -104,6 +106,32 @@ public struct BufferClient: Sendable {
         if code == 204 { return nil }
         guard code == 200 else { throw Self.problem(code, data) }
         return data
+    }
+
+    /// The list shared by everyone with a key on the server (1.0.7): nil when
+    /// none was written yet, or the server does not keep one yet.
+    public func readShared(_ name: String) async throws -> Data? {
+        var request = request("v2/shared")
+        request.setValue(Self.encoded(name), forHTTPHeaderField: "X-Path")
+        let (data, code) = try await send(request)
+        if code == 204 || code == 404 { return nil }
+        guard code == 200 else { throw Self.problem(code, data) }
+        return data
+    }
+
+    /// The shared list written whole; false when the server does not keep one yet.
+    @discardableResult
+    public func writeShared(_ name: String, _ bytes: Data) async throws -> Bool {
+        var request = request("v2/shared")
+        request.httpMethod = "PUT"
+        request.timeoutInterval = 60
+        request.setValue(Self.encoded(name), forHTTPHeaderField: "X-Path")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = bytes
+        let (data, code) = try await send(request)
+        if code == 404 { return false }
+        guard code == 204 || code == 200 else { throw Self.problem(code, data) }
+        return true
     }
 
     /// The whole list, written over the one kept there.

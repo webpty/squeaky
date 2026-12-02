@@ -40,6 +40,8 @@ public struct ScannedPhoto: Identifiable, Codable, Equatable, Sendable {
     /// The lens as the camera names it, and its serial number.
     public var lens: String?
     public var lensSerial: String?
+    /// The camera body's serial number, when the camera writes one (1.0.7).
+    public var serial: String?
     /// Canon's drive mode (its ContinuousDrive value), for finding bursts;
     /// nil when the camera records none, or before 0.29.6.
     public var drive: Int?
@@ -63,6 +65,13 @@ public struct ScannedPhoto: Identifiable, Codable, Equatable, Sendable {
         self.firmware = firmware
         self.lens = lens
         self.lensSerial = lensSerial
+    }
+
+    /// The same photo with its camera's serial number.
+    public func with(serial: String?) -> ScannedPhoto {
+        var copy = self
+        copy.serial = serial
+        return copy
     }
 
     /// Name, size and time taken: what says two photos are the same one.
@@ -207,7 +216,7 @@ public enum ImportList {
         let seen = Set(history.map(\.key))
         return photos.map { photo in
             if seen.contains(photo.key) { return ImportRow(photo: photo, status: .alreadyImported, ticked: false) }
-            let known = photo.model.flatMap { book.camera(personId: personId, model: $0) } != nil
+            let known = book.camera(personId: personId, of: photo) != nil
             return ImportRow(photo: photo, status: known ? .new : .unknownCamera, ticked: true)
         }
     }

@@ -1219,3 +1219,26 @@ Said 26 Oct 2026: in changes made across all projects, only Squeaky's notes are 
   whose camera wrote its own location keeps it. Places are never given to
   photos by time.
 - Still to decide with David: adding a location to photos already saved.
+
+## 1.0.7: cameras shared by serial number (David, 2 December 2026)
+
+- Each camera without an offset shows "Set" in Settings, which opens the
+  offset code; Other cameras had no way to it.
+- Watch tracks are no longer named "From 's fēnix watch" (the phone's person
+  has no name): "From the fēnix watch", old ones renamed at launch.
+- The camera body's serial number (EXIF BodySerialNumber, 0xA431) is read
+  from every photo (`ScannedPhoto.serial`, `CardReadMemory.reader` 2, so every
+  card is read in full once). A camera is known by it: two bodies of one
+  model are two cameras, told apart in Settings by the serial's last four
+  digits. A camera known by model alone takes on its number.
+- bufr.cc keeps one camera list for every key on it (`v2/shared`,
+  `cameras.json`, bufr.cc 0.5.0): each camera by serial, its newest offset,
+  and whose it is (the person's NAS user name, from `v2/status` `person`).
+  `syncSharedCameras` reads it as Squeaky opens, after each save and offset
+  change, and after a card is read (in the background); newer offsets are
+  taken for any camera here with that serial, Other cameras included. An offset
+  code photographed with Amanda's camera on David's phone reaches her phone.
+- A card that is someone else's is named after its cameras' owner, the name
+  capitalised: "Belongs to Amanda" (Settings), "Card belongs to Amanda"
+  (Photos). Owners are claimed only by the owner's own phones.
+- A server without `v2/shared` answers 404: taken as no list yet.

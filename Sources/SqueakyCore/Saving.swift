@@ -410,6 +410,8 @@ public struct UnplacedEntry: Codable, Equatable, Identifiable, Sendable {
     public var subSeconds: String?
     public var zone: String?
     public var model: String?
+    /// The camera body's serial number (1.0.7).
+    public var serial: String?
     /// Seconds the copy's dates were already moved by when it was saved, so
     /// placing it later moves them only by what is left.
     public var shifted: Int
@@ -423,11 +425,12 @@ public struct UnplacedEntry: Codable, Equatable, Identifiable, Sendable {
         self.subSeconds = photo.subSeconds
         self.zone = photo.zone
         self.model = photo.model
+        self.serial = photo.serial
         self.shifted = shifted
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, personId, localPath, fileName, taken, subSeconds, zone, model, shifted
+        case id, personId, localPath, fileName, taken, subSeconds, zone, model, serial, shifted
     }
 
     /// Reads lists written before 0.14.0 too, which had no dates moved.
@@ -441,13 +444,14 @@ public struct UnplacedEntry: Codable, Equatable, Identifiable, Sendable {
         subSeconds = try c.decodeIfPresent(String.self, forKey: .subSeconds)
         zone = try c.decodeIfPresent(String.self, forKey: .zone)
         model = try c.decodeIfPresent(String.self, forKey: .model)
+        serial = try c.decodeIfPresent(String.self, forKey: .serial)
         shifted = try c.decodeIfPresent(Int.self, forKey: .shifted) ?? 0
     }
 
     /// The copy as a photo to match: its time, zone and camera as the card had them.
     public var photo: ScannedPhoto {
         ScannedPhoto(url: URL(fileURLWithPath: localPath), fileName: fileName, size: 0, taken: taken,
-                     subSeconds: subSeconds, zone: zone, model: model, hasLocation: false)
+                     subSeconds: subSeconds, zone: zone, model: model, hasLocation: false).with(serial: serial)
     }
 }
 

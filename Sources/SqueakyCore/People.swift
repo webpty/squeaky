@@ -28,6 +28,9 @@ public struct Camera: Codable, Identifiable, Equatable, Sendable {
     public var personId: UUID
     /// As the photos record it, which is how a photo finds its camera.
     public var model: String
+    /// The body's serial number, when its photos carry one (1.0.7): the
+    /// camera is then known by it, across cards, people and phones.
+    public var serial: String?
     public var zone: CameraZone
     /// Seconds the camera's clock is ahead of the real time; negative when
     /// behind. Nil until set: its photos then go to the review list.
@@ -46,10 +49,11 @@ public struct Camera: Codable, Identifiable, Equatable, Sendable {
     /// When the offset was set, as best known: before 0.29.1, the last reading.
     public var offsetDate: Date { offsetSet ?? readings.last?.at ?? .distantPast }
 
-    public init(id: UUID = UUID(), personId: UUID, model: String, zone: CameraZone, offsetSeconds: Int? = nil) {
+    public init(id: UUID = UUID(), personId: UUID, model: String, serial: String? = nil, zone: CameraZone, offsetSeconds: Int? = nil) {
         self.id = id
         self.personId = personId
         self.model = model
+        self.serial = serial
         self.zone = zone
         self.offsetSeconds = offsetSeconds
     }
@@ -69,13 +73,14 @@ public struct Camera: Codable, Identifiable, Equatable, Sendable {
         offsetSeconds = Int((readings.last?.offset ?? reading.offset).rounded())
     }
 
-    private enum CodingKeys: String, CodingKey { case id, personId, model, zone, zoneId, offsetSeconds, firmware, firmwareSeen, readings, offsetSet }
+    private enum CodingKeys: String, CodingKey { case id, personId, model, serial, zone, zoneId, offsetSeconds, firmware, firmwareSeen, readings, offsetSet }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.decode(UUID.self, forKey: .id)
         personId = try c.decode(UUID.self, forKey: .personId)
         model = try c.decode(String.self, forKey: .model)
+        serial = try c.decodeIfPresent(String.self, forKey: .serial)
         offsetSeconds = try c.decodeIfPresent(Int.self, forKey: .offsetSeconds)
         firmware = try c.decodeIfPresent(String.self, forKey: .firmware)
         firmwareSeen = try c.decodeIfPresent(Date.self, forKey: .firmwareSeen)
@@ -93,6 +98,7 @@ public struct Camera: Codable, Identifiable, Equatable, Sendable {
         try c.encode(id, forKey: .id)
         try c.encode(personId, forKey: .personId)
         try c.encode(model, forKey: .model)
+        try c.encodeIfPresent(serial, forKey: .serial)
         try c.encodeIfPresent(offsetSeconds, forKey: .offsetSeconds)
         try c.encodeIfPresent(firmware, forKey: .firmware)
         try c.encodeIfPresent(firmwareSeen, forKey: .firmwareSeen)
@@ -137,9 +143,18 @@ public struct PeopleBook: Codable, Equatable, Sendable {
     }
 
     /// The camera a photo came from: its owner's camera with that model.
-    public func camera(personId: UUID, model: String) -> Camera? {
+    /// With a serial number, the camera with that number, else one of that
+    /// model not yet known by a number (1.0.7); without, the first of that model.
+    public func camera(personId: UUID, model: String, serial: String? = nil) -> Camera? {
         let wanted = model.trimmingCharacters(in: .whitespaces).lowercased()
-        return cameras.first { $0.personId == personId && $0.model.trimmingCharacters(in: .whitespaces).lowercased() == wanted }
+        let mine = cameras.filter { $0.personId == personId && $0.model.trimmingCharacters(in: .whitespaces).lowercased() == wanted }
+        guard let serial else { return mine.first }
+        return mine.first { $0.serial == serial } ?? mine.first { $0.serial == nil }
+    }
+
+    /// The camera a photo came from.
+    public func camera(personId: UUID, of photo: ScannedPhoto) -> Camera? {
+        photo.model.flatMap { camera(personId: personId, model: $0, serial: photo.serial) }
     }
 
     public mutating func save(_ person: Person) {

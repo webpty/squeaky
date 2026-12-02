@@ -365,5 +365,6 @@
  "Open Settings": "打開「設定」",
  "Location access is off for Squeaky.": "Squeaky 的位置存取已關閉。",
  "The phone could not tell where it is: {0}": "手機無法得知所在位置：{0}",
- "Set": "設定"
+ "Set": "設定",
+ "Belongs to {0}": "屬於{0}"
 }

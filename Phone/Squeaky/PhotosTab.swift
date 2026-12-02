@@ -42,7 +42,8 @@ struct PhotosTab: View {
                     // Who the SD card belongs to: said, not changed here (0.29.19); changed in Settings.
                     if let id = model.importPerson, model.book.person(id) != nil {
                         LabeledContent(Words.t("Card belongs to"),
-                                       value: id == PhoneFolders.othersId ? Words.t("someone else") : Words.t("you"))
+                                       value: id != PhoneFolders.othersId ? Words.t("you")
+                                        : model.source.flatMap { model.cardOwnerName($0.id) } ?? Words.t("someone else"))
                     }
                     if !model.rows.isEmpty {
                         LabeledContent(Words.t("Photos"), value: counts)

@@ -365,5 +365,6 @@
  "Open Settings": "Open Settings",
  "Location access is off for Squeaky.": "Location access is off for Squeaky.",
  "The phone could not tell where it is: {0}": "The phone could not tell where it is: {0}",
- "Set": "Set"
+ "Set": "Set",
+ "Belongs to {0}": "Belongs to {0}"
 }
