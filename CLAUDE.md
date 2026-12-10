@@ -1242,3 +1242,15 @@ Said 26 Oct 2026: in changes made across all projects, only Squeaky's notes are 
   capitalised: "Belongs to Amanda" (Settings), "Card belongs to Amanda"
   (Photos). Owners are claimed only by the owner's own phones.
 - A server without `v2/shared` answers 404: taken as no list yet.
+
+## 1.0.8: a place for photos already in Photos (David, 10 December 2026)
+
+- Places has "Add location to photos": Apple's photo picker on the Photos
+  library (full access asked first), then the centred "Add location" choice
+  ("Here, now" or one of the latest eight places). The place is set on the
+  photos in Photos (`PHAssetChangeRequest.location`), each at its own
+  creation time; a photo with a location already keeps it, and the line says
+  how many. Copies already on the server are not changed.
+- The panel of photos about to get a location from the tracks is held by
+  `LibraryLocations.showing` and shown by the Photos page: held by the
+  button's section, it closed when the section was redrawn after a save.

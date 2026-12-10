@@ -1,5 +1,7 @@
 import CoreLocation
 import MapKit
+import Photos
+import PhotosUI
 import SqueakyCore
 import SqueakyUI
 import SwiftUI
@@ -78,6 +80,14 @@ struct PlacesList: View {
     @State private var problem: String?
     @State private var refused = false
     @State private var removing: Spot?
+    // A place given to photos already in Photos (1.0.8, David).
+    @State private var picking = false
+    @State private var picked: [PhotosPickerItem] = []
+    @State private var pickedIds: [String] = []
+    @State private var choosing = false
+    @State private var photosRefused = false
+    @State private var adding: (Int, Int)?
+    @State private var photosLine: String?
 
     var body: some View {
         List {
@@ -91,6 +101,15 @@ struct PlacesList: View {
                 .buttonRow()
                 if finding { StatusRow(text: Words.t("Finding where you are"), busy: true) }
                 if let problem { StatusRow(text: problem, busy: false) }
+                Button(Words.t("Add location to photos")) { Task { await pick() } }
+                    .buttonStyle(WideButton(.grey))
+                    .disabled(finding || adding != nil)
+                    .buttonRow()
+                if let adding {
+                    StatusRow(text: Words.t("Adding locations in Photos: {0} of {1}", adding.0.formatted(), adding.1.formatted()), busy: true)
+                } else if let photosLine {
+                    StatusRow(text: photosLine, busy: false)
+                }
             }.cardRows()
             if !model.spots.isEmpty {
                 Section {
@@ -126,6 +145,30 @@ struct PlacesList: View {
                 if let spot = removing { model.removeSpot(spot.id) }
             }
         }
+        .photosPicker(isPresented: $picking, selection: $picked, maxSelectionCount: 0,
+                      matching: .any(of: [.images, .videos]), photoLibrary: .shared())
+        .onChange(of: picked) { _, items in
+            guard !items.isEmpty else { return }
+            pickedIds = items.compactMap(\.itemIdentifier)
+            picked = []
+            if !pickedIds.isEmpty { choosing = true }
+        }
+        // A centred choice, never an arrow popup (David, 30 November 2026).
+        .alert(Words.t("Add location"), isPresented: $choosing) {
+            Button(Words.t("Here, now")) {
+                Task { if let spot = await record() { await give(spot) } }
+            }
+            ForEach(model.spots.prefix(8)) { spot in
+                Button(Self.title(spot)) { Task { await give(spot) } }
+            }
+            Button(Words.t("Cancel"), role: .cancel) {}
+        }
+        .alert(Words.t("Squeaky has no full access to Photos, so it can't add locations there."), isPresented: $photosRefused) {
+            Button(Words.t("Cancel"), role: .cancel) {}
+            Button(Words.t("Open Settings")) {
+                if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+            }
+        }
         // Access refused: the system keeps that setting, so the way there (David, 17 November 2026).
         .alert(Words.t("Location access is off for Squeaky."), isPresented: $refused) {
             Button(Words.t("Cancel"), role: .cancel) {}
@@ -140,7 +183,8 @@ struct PlacesList: View {
         spot.name ?? String(format: "%.5f, %.5f", spot.lat, spot.lon)
     }
 
-    private func record() async {
+    @discardableResult
+    private func record() async -> Spot? {
         finding = true
         problem = nil
         defer { finding = false }
@@ -148,11 +192,61 @@ struct PlacesList: View {
             let here = try await finder.current()
             await model.addSpot(lat: here.coordinate.latitude, lon: here.coordinate.longitude,
                                 alt: here.verticalAccuracy >= 0 ? here.altitude : nil, at: here.timestamp)
+            return model.spots.first
         } catch SpotFinder.Failure.refused {
             refused = true
         } catch {
             problem = Words.t("The phone could not tell where it is: {0}", error.localizedDescription)
         }
+        return nil
+    }
+
+    /// Apple's own picker on the Photos library, once full access is given.
+    private func pick() async {
+        photosLine = nil
+        let status = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
+        guard status == .authorized || status == .limited else {
+            photosRefused = true
+            return
+        }
+        picking = true
+    }
+
+    /// The place set on the chosen photos in Photos, each at its own time; a
+    /// photo with a location already keeps it. The iPhone asks to allow it.
+    private func give(_ spot: Spot) async {
+        let ids = pickedIds
+        pickedIds = []
+        var assets: [PHAsset] = []
+        PHAsset.fetchAssets(withLocalIdentifiers: ids, options: nil).enumerateObjects { asset, _, _ in assets.append(asset) }
+        let bare = assets.filter { $0.location == nil }
+        let kept = assets.count - bare.count
+        var done = 0
+        var stopped: String?
+        adding = (0, bare.count)
+        for start in stride(from: 0, to: bare.count, by: 100) {
+            let batch = Array(bare[start..<min(start + 100, bare.count)])
+            do {
+                try await PHPhotoLibrary.shared().performChanges {
+                    for asset in batch {
+                        PHAssetChangeRequest(for: asset).location = CLLocation(
+                            coordinate: CLLocationCoordinate2D(latitude: spot.lat, longitude: spot.lon),
+                            altitude: spot.alt ?? 0, horizontalAccuracy: 10, verticalAccuracy: spot.alt == nil ? -1 : 10,
+                            timestamp: asset.creationDate ?? spot.at)
+                    }
+                }
+                done += batch.count
+                adding = (done, bare.count)
+            } catch {
+                stopped = error.localizedDescription
+                break
+            }
+        }
+        adding = nil
+        var line = stopped.map { Words.t("Locations added to {0} photos in Photos, then stopped: {1}", done.formatted(), $0) }
+            ?? Words.t("Locations added to {0} photos in Photos", done.formatted())
+        if kept > 0 { line += ". " + Words.t("{0} already had a location and kept it.", kept.formatted()) }
+        photosLine = line
     }
 }
 

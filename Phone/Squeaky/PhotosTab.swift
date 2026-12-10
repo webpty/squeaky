@@ -212,6 +212,7 @@ struct PhotosTab: View {
             }
         }
         .sheet(isPresented: $showingFailed) { NotSaved(model: model) }
+        .sheet(item: $library.showing) { which in LibraryPhotosPage(model: model, library: library, showing: which) }
         .sheet(item: $viewing) { start in
             Viewer(model: model, pictures: pictures, framesNow: { days().flatMap(\.frames) }, current: start.id)
                 .presentationDragIndicator(.visible)

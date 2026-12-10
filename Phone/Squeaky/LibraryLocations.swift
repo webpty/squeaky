@@ -31,6 +31,10 @@ final class LibraryLocations: ObservableObject {
     }
 
     @Published private(set) var state = State.idle
+    /// The panel of photos, held here and shown by the page itself: held by
+    /// the button's section, it closed as soon as the section was redrawn
+    /// after a save (1.0.8, David: "shows then disappears").
+    @Published var showing: LibraryShowing?
     /// The photos given a location by the last batch, to see which they were
     /// (0.31.11, David: "i've no idea which ones they were"); kept until the next.
     @Published private(set) var lastAdded: [Found] = {
@@ -196,15 +200,8 @@ final class LibraryLocations: ObservableObject {
 struct LibraryLocationsSection: View {
     @ObservedObject var model: AppModel
     @ObservedObject var library: LibraryLocations
-    @State private var showing: LibraryShowing?
 
     var body: some View {
-        content
-            .sheet(item: $showing) { which in LibraryPhotosPage(model: model, library: library, showing: which) }
-    }
-
-    @ViewBuilder
-    private var content: some View {
         switch library.state {
         case .idle:
             EmptyView()
@@ -230,7 +227,7 @@ struct LibraryLocationsSection: View {
                     // The photos shown first, then added from there (0.31.11, David).
                     Button(found.count == 1 ? Words.t("Add a location to 1 photo")
                            : Words.t("Add locations to {0} photos", found.count.formatted())) {
-                        showing = .toAdd(found)
+                        library.showing = .toAdd(found)
                     }
                     .buttonStyle(WideButton(.blue)).buttonRow()
                     .disabled(model.saving)
@@ -249,7 +246,7 @@ struct LibraryLocationsSection: View {
     @ViewBuilder
     private func addedButton(_ n: Int, problem: String?) -> some View {
         Button {
-            showing = .added(library.lastAdded)
+            library.showing = .added(library.lastAdded)
         } label: {
             if let problem {
                 Sentences(text: Words.t("Locations added to {0} photos in Photos, then stopped: {1}", n.formatted(), problem))

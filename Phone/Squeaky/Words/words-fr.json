@@ -366,5 +366,7 @@
  "Location access is off for Squeaky.": "L'accès à la position est désactivé pour Squeaky.",
  "The phone could not tell where it is: {0}": "Le téléphone n'a pas pu savoir où il est : {0}",
  "Set": "Régler",
- "Belongs to {0}": "Appartient à {0}"
+ "Belongs to {0}": "Appartient à {0}",
+ "Add location to photos": "Ajouter un lieu aux photos",
+ "{0} already had a location and kept it.": "{0} avaient déjà une position et l'ont gardée."
 }
