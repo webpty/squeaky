@@ -232,9 +232,10 @@ shared rules are in `~/.claude/CLAUDE.md`.
 - Keys are edited in `KeyPanel` (address, key, Apple's Paste button, a bin
   that asks first); a key that works posts a notification when Notifications
   is on.
-- Confirmations and questions that would need Cancel are the centred panel
-  of David's other apps (`Panel`, 1.0.13): the X at the top left, the action
-  button red when it removes or deletes. Panels and sheets close with
+- Every confirmation, question and message is the centred panel of
+  David's other apps (`Panel`, 1.0.13 and 1.0.14): the X at the top left
+  (on "Use Geotrac's tracks?" it answers No), the action button red when it
+  removes or deletes. Panels and sheets close with
   Apple's X at the top left.
 - Buttons are `WideButton` (Apple's `.borderedProminent`, tinted) and
   `HalfButton` pairs; dark mode is grey (`Palette`); the background is the

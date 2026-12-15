@@ -179,9 +179,11 @@ struct PhoneRoot: View {
                           choices: [PanelChoice(title: Words.t("Open iPhone Settings")) { openIPhoneSettings() }])
         }
         // Once after the install, on every phone (0.34.19, David).
-        .alert(Words.t("Use Geotrac's tracks?"), isPresented: $askGeotracTracks) {
-            Button(Words.t("No"), role: .cancel) { Task { await model.setUseGeotracTracks(false) } }
-            Button(Words.t("Yes")) { Task { await model.setUseGeotracTracks(true) } }
+        // The centred panel (1.0.14): the X answers No.
+        .panel($askGeotracTracks) {
+            PanelQuestion(title: Words.t("Use Geotrac's tracks?"),
+                          choices: [PanelChoice(title: Words.t("Yes")) { Task { await model.setUseGeotracTracks(true) } }],
+                          onClose: { Task { await model.setUseGeotracTracks(false) } })
         }
         // Tracks from the watch go up to the track service, tried again every
         // five minutes while any wait (0.32.0).

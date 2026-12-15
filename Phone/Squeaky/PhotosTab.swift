@@ -668,8 +668,8 @@ struct Viewer: View {
             PanelQuestion(title: Words.t("Are you sure?"),
                           choices: [PanelChoice(title: Words.t("Delete"), destroys: true) { delete(frames: frames) }])
         }
-        .alert(problem ?? "", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
-            Button(Words.t("Close"), role: .cancel) {}
+        .panel(Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
+            PanelQuestion(title: problem ?? "", choices: [PanelChoice(title: Words.t("OK")) {}])
         }
     }
 

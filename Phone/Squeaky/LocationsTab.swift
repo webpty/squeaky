@@ -114,6 +114,7 @@ struct PlacesList: View {
                         }
                         .swipeActions {
                             Button(Words.t("Remove"), role: .destructive) { removing = spot }
+                                .tint(.red)
                         }
                         .contextMenu {
                             Button(Words.t("Remove"), systemImage: "trash", role: .destructive) { removing = spot }

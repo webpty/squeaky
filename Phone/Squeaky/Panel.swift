@@ -19,6 +19,8 @@ struct PanelQuestion {
     var title: String
     var message = ""
     var choices: [PanelChoice]
+    /// Run when closed with the X or a tap beside it.
+    var onClose: () -> Void = {}
 }
 
 @MainActor
@@ -39,7 +41,7 @@ enum Panel {
         let host = UIHostingController(rootView: CentredPanel(question: question) { choice in
             hide()
             closed()
-            choice?.action()
+            if let choice { choice.action() } else { question.onClose() }
         })
         host.view.backgroundColor = .clear
         w.rootViewController = host
