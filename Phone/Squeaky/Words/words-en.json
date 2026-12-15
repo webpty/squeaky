@@ -368,5 +368,7 @@
  "Set": "Set",
  "Belongs to {0}": "Belongs to {0}",
  "Add location to photos": "Add location to photos",
- "{0} already had a location and kept it.": "{0} already had a location and kept it."
+ "{0} already had a location and kept it.": "{0} already had a location and kept it.",
+ "Notifications": "Notifications",
+ "Notifications are off for Squeaky.": "Notifications are off for Squeaky."
 }

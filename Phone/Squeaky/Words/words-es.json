@@ -368,5 +368,7 @@
  "Set": "Ajustar",
  "Belongs to {0}": "Es de {0}",
  "Add location to photos": "Añadir ubicación a fotos",
- "{0} already had a location and kept it.": "{0} ya tenían ubicación y la conservaron."
+ "{0} already had a location and kept it.": "{0} ya tenían ubicación y la conservaron.",
+ "Notifications": "Notificaciones",
+ "Notifications are off for Squeaky.": "Las notificaciones están desactivadas para Squeaky."
 }

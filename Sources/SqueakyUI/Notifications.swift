@@ -36,6 +36,14 @@ public final class MacNotifier: NSObject, NotifierPort, UNUserNotificationCenter
         UNUserNotificationCenter.current().delegate = shared
     }
 
+    /// The Settings switch, off by default.
+    public static let settingKey = "notificationsOn"
+
+    /// Asked when the switch is turned on; true when the iPhone allows them.
+    public static func ask() async -> Bool {
+        (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert])) ?? false
+    }
+
     public func post(_ text: String) {
         post(text, kind: "nas")
     }
@@ -45,9 +53,12 @@ public final class MacNotifier: NSObject, NotifierPort, UNUserNotificationCenter
     public func post(_ text: String, kind: String) {
         // Only from the app itself: a test program has no app to notify from.
         guard Bundle.main.bundleIdentifier != nil else { return }
+        // Off until turned on in Settings, and never asked for here (1.0.11,
+        // David: "notifications turned off by default", "never automatically ask").
+        guard UserDefaults.standard.bool(forKey: Self.settingKey) else { return }
         let center = UNUserNotificationCenter.current()
-        center.requestAuthorization(options: [.alert]) { granted, _ in
-            guard granted else { return }
+        center.getNotificationSettings { settings in
+            guard settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional else { return }
             let content = UNMutableNotificationContent()
             content.body = text
             // One at a time: a newer one takes the place of the last.

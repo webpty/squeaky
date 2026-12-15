@@ -368,5 +368,7 @@
  "Set": "設定",
  "Belongs to {0}": "屬於{0}",
  "Add location to photos": "為照片加入位置",
- "{0} already had a location and kept it.": "{0} 張已有位置，保持不變。"
+ "{0} already had a location and kept it.": "{0} 張已有位置，保持不變。",
+ "Notifications": "通知",
+ "Notifications are off for Squeaky.": "Squeaky 的通知已關閉。"
 }

@@ -1268,3 +1268,10 @@ Said 26 Oct 2026: in changes made across all projects, only Squeaky's notes are 
   photos left in Files from before 0.29.15 still runs at launch, but the
   adding to Photos waits until the person has answered the Photos question
   (`PhoneLibrary.addDecided`); it runs again after each save.
+
+## 1.0.11: notifications off by default (David, 15 December 2026)
+
+- Settings has a Notifications switch, off by default
+  (`notificationsOn`). Squeaky asks the iPhone only when it is turned on;
+  refused, the switch goes back off and an alert links to the iPhone's
+  Settings. Nothing is posted while it is off, and posting never asks.

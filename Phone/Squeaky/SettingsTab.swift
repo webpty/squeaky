@@ -26,6 +26,9 @@ struct SettingsTab: View {
         return f.string(from: date)
     }
 
+    @AppStorage(MacNotifier.settingKey) private var notificationsOn = false
+    @State private var notificationsRefused = false
+
     var body: some View {
         NavigationStack {
             Form {
@@ -136,6 +139,19 @@ struct SettingsTab: View {
                         StatusRow(text: line, busy: false)
                     }
                 }.cardRows()
+                // Off by default; the iPhone is asked only when it is turned on (1.0.11, David).
+                Section {
+                    Toggle(Words.t("Notifications"), isOn: Binding(get: { notificationsOn }, set: { on in
+                        notificationsOn = on
+                        guard on else { return }
+                        Task {
+                            if !(await MacNotifier.ask()) {
+                                notificationsOn = false
+                                notificationsRefused = true
+                            }
+                        }
+                    }))
+                }.cardRows()
                 // What the iPhone keeps for Squeaky, one tap away (0.29.38, David).
                 Section {
                     VStack(alignment: .leading, spacing: 8) {
@@ -159,6 +175,13 @@ struct SettingsTab: View {
             // No save at the top (1.0.2, David): the key panels save.
             .toolbar { PageTitle(title: Words.t("Settings")) }
             .sheet(item: $editing) { kind in KeyPanel(model: model, kind: kind) }
+            // Refused: the iPhone keeps that setting, so the way there.
+            .alert(Words.t("Notifications are off for Squeaky."), isPresented: $notificationsRefused) {
+                Button(Words.t("Cancel"), role: .cancel) {}
+                Button(Words.t("Open Settings")) {
+                    if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                }
+            }
             .onAppear {
                 #if DEBUG
                 if CommandLine.arguments.contains("--offset-code") { showingCode = true }
