@@ -892,6 +892,8 @@ public final class AppModel: ObservableObject {
         }
         rows = marked
         Task { await shareWithServer() }
+        // Photos left in Files before 0.29.15 go in now that access was asked (1.0.10).
+        if libraryAllowed == true { await moveOutOfFiles() }
         // Ejected or another card chosen meanwhile: that line stands.
         guard readingRound == round else { return }
         let stopped = saveDone < saveTotal
@@ -988,17 +990,24 @@ public final class AppModel: ObservableObject {
             if case .alreadyThere(let url) = result { results[id] = .alreadyThere(URL(fileURLWithPath: move(url.path))) }
         }
         // Then every JPG into the library.
-        photosLine = Words.t("Waiting for permission to add to Photos")
-        guard await PhoneLibrary.allowed() else {
-            photosLine = Words.t("Squeaky isn't allowed to add photos: allow it in the phone's Settings, Privacy, Photos, Squeaky.")
-            return
-        }
         var added = defaults.stringArray(forKey: "addedToLibrary").map(Set.init) ?? []
         var failed = 0
         var problem: String?
         let jpgs = (fm.enumerator(at: new, includingPropertiesForKeys: nil)?.allObjects as? [URL] ?? []).filter(PhoneLibrary.isJPG)
         let todo = jpgs.filter { !added.contains($0.path) }
         if todo.isEmpty { photosLine = "" }
+        // Access to Photos is asked only when first needed, never as Squeaky
+        // opens (1.0.10, David): until then these wait for the first save.
+        if !todo.isEmpty {
+            guard PhoneLibrary.addDecided else {
+                photosLine = ""
+                return
+            }
+            guard await PhoneLibrary.allowed() else {
+                photosLine = Words.t("Squeaky isn't allowed to add photos: allow it in the phone's Settings, Privacy, Photos, Squeaky.")
+                return
+            }
+        }
         for (n, url) in todo.enumerated() {
             photosLine = Words.t("Adding photos from Files to Photos: {0} of {1}", n + 1, todo.count)
             do {

@@ -30,6 +30,11 @@ public enum PhoneLibrary {
         }
     }
 
+    /// True once the person has answered the add-to-Photos question.
+    public static var addDecided: Bool {
+        PHPhotoLibrary.authorizationStatus(for: .addOnly) != .notDetermined
+    }
+
     public static func isJPG(_ url: URL) -> Bool { ["jpg", "jpeg"].contains(url.pathExtension.lowercased()) }
 
     /// What the Photos library already holds around some dates, by original

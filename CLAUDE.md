@@ -1261,3 +1261,10 @@ Said 26 Oct 2026: in changes made across all projects, only Squeaky's notes are 
   Places switch on Locations is Apple's segmented control again (it was a
   flat capsule under the old no-glass rule). Nothing else in Squeaky was a
   flat copy: its buttons were always Apple's own.
+
+## 1.0.10: Photos access only when first needed (David, 15 December 2026)
+
+- Squeaky no longer asks for access to Photos as it opens. The move of
+  photos left in Files from before 0.29.15 still runs at launch, but the
+  adding to Photos waits until the person has answered the Photos question
+  (`PhoneLibrary.addDecided`); it runs again after each save.
