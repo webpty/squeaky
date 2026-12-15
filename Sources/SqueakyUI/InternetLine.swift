@@ -92,7 +92,7 @@ public struct NoticeLines: View {
                 }
                 .padding(.vertical, 8)
                 .padding(.horizontal, 16)
-                .background(.regularMaterial)
+                .glass(in: Rectangle())
             }
             // A track a family phone passed on, acknowledged with OK (0.32.0, David).
             ForEach(model.trackNotices, id: \.self) { line in
@@ -107,8 +107,20 @@ public struct NoticeLines: View {
                 }
                 .padding(.vertical, 8)
                 .padding(.horizontal, 16)
-                .background(.regularMaterial)
+                .glass(in: Rectangle())
             }
+        }
+    }
+}
+
+public extension View {
+    /// Apple's Liquid Glass in a shape (1.0.15, David: "lets reglass
+    /// everything"); its material before iOS 26.
+    @ViewBuilder func glass<S: Shape>(in shape: S) -> some View {
+        if #available(iOS 26, *) {
+            glassEffect(.regular, in: shape)
+        } else {
+            background(.regularMaterial, in: shape)
         }
     }
 }

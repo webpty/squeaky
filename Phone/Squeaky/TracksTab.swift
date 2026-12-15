@@ -239,7 +239,7 @@ struct TrackLargeMap: View {
                 .stroke(Color.heroBlue, style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
                 if making {
                     StatusRow(text: Words.t("Making the map"), busy: true)
-                        .padding(8).background(.thinMaterial, in: RoundedRectangle(cornerRadius: 8))
+                        .padding(8).glass(in: RoundedRectangle(cornerRadius: 8))
                 }
             }
         }

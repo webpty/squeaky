@@ -303,7 +303,6 @@ struct LibraryPhotosPage: View {
                     }
                     .buttonStyle(WideButton(.blue))
                     .padding(16)
-                    .background(.bar)
                 }
             }
         }

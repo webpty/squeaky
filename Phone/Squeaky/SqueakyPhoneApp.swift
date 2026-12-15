@@ -196,6 +196,11 @@ struct PhoneRoot: View {
         .task {
             #if DEBUG
             if CommandLine.arguments.contains("--flow-test") { return }
+            // The notice lines, for pictures of the screens in the simulator.
+            if CommandLine.arguments.contains("--notices") {
+                model.offsetNotices = [Words.t("Offset updated for {0}", "Canon EOS R5m2")]
+                model.trackNotices = ["Track received from Amanda"]
+            }
             #endif
             // As soon as Squeaky opens (0.34.20): Squeaky asks no notification
             // question at launch, so waiting for one held both for two minutes.
