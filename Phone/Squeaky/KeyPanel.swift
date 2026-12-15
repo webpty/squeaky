@@ -32,7 +32,7 @@ struct KeyRows: View {
 
 /// A new key pasted or typed, with its address (1.0.2, David): Apple's own
 /// Paste button while something is on the clipboard, a bin in the corner that
-/// asks before removing the key, Cancel and Save at the bottom.
+/// asks before removing the key, the X at the top left and Save at the bottom.
 struct KeyPanel: View {
     enum Kind: String, Identifiable {
         case service, buffer
@@ -81,13 +81,10 @@ struct KeyPanel: View {
                     }
                 }.cardRows()
                 Section {
-                    HStack(spacing: 12) {
-                        HalfButton(Words.t("Cancel")) { dismiss() }
-                        Button(Words.t("Save")) { save() }
-                            .buttonStyle(WideButton(.blue))
-                            .disabled(trimmedKey.isEmpty || trimmedAddress.isEmpty)
-                    }
-                    .buttonRow()
+                    Button(Words.t("Save")) { save() }
+                        .buttonStyle(WideButton(.blue))
+                        .disabled(trimmedKey.isEmpty || trimmedAddress.isEmpty)
+                        .buttonRow()
                 }.cardRows()
             }
             .scrollContentBackground(.hidden)
@@ -95,6 +92,7 @@ struct KeyPanel: View {
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                CloseItem { dismiss() }
                 // The bin, only with a key to remove; asked first (1.0.2, David: "confirm everywhere").
                 if saved {
                     ToolbarItem(placement: .topBarTrailing) {

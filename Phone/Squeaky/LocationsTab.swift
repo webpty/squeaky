@@ -13,6 +13,7 @@ struct LocationsTab: View {
     @ObservedObject var model: AppModel
     @State private var part = Part.tracks
     @State private var path: [String] = []
+    @Environment(\.tabAgain) private var tabAgain
 
     enum Part: Hashable { case tracks, places }
 
@@ -32,6 +33,7 @@ struct LocationsTab: View {
                         .padding(.vertical, 6)
                 }
             }
+            .onChange(of: tabAgain) { _, _ in if !path.isEmpty { path = [] } else { ScrollToTop.now() } }
             .navigationDestination(for: String.self) { id in
                 if let track = model.tracks.first(where: { $0.id == id }) { TrackMapPage(model: model, track: track) }
             }

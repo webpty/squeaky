@@ -291,9 +291,7 @@ struct LibraryPhotosPage: View {
             .navigationTitle(showing.photos.count == 1 ? Words.t("1 photo") : Words.t("{0} photos", showing.photos.count.formatted()))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(Words.t("Close")) { dismiss() }
-                }
+                CloseItem { dismiss() }
             }
             .safeAreaInset(edge: .bottom) {
                 if case .toAdd(let found) = showing {

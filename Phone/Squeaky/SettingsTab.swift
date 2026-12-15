@@ -28,6 +28,7 @@ struct SettingsTab: View {
 
     @AppStorage(MacNotifier.settingKey) private var notificationsOn = false
     @State private var notificationsRefused = false
+    @Environment(\.tabAgain) private var tabAgain
 
     var body: some View {
         NavigationStack {
@@ -194,6 +195,7 @@ struct SettingsTab: View {
         }
         // Apart from the Files list: two on one view and neither opens.
         .fullScreenCover(isPresented: $showingCode) { OffsetCodeScreen() }
+        .onChange(of: tabAgain) { _, _ in if showingFormat { showingFormat = false } else { ScrollToTop.now() } }
     }
 
 }

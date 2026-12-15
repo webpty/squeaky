@@ -91,6 +91,8 @@ struct PhoneRoot: View {
     @ObservedObject var model: AppModel
     @ObservedObject var meter: SendMeter
     @State private var tab = Tab.photos
+    /// Taps on the tab already shown, per tab (1.0.12).
+    @State private var again: [Tab: Int] = [:]
     @State private var cards: CardWatch?
     @State private var work: BackgroundWork?
     @State private var network = NetworkWatch()
@@ -118,18 +120,27 @@ struct PhoneRoot: View {
         VStack(spacing: 0) {
         InternetLine()
         NoticeLines(model: model)
-        TabView(selection: $tab) {
+        // Tapping the tab already shown goes back to its first page, then to
+        // the top (1.0.12, the shared rule for Apple apps).
+        TabView(selection: Binding(get: { tab }, set: { new in
+            if new == tab { again[new, default: 0] += 1 }
+            tab = new
+        })) {
             PhotosTab(model: model)
+                .environment(\.tabAgain, again[.photos, default: 0])
                 .tabItem { Label(Words.t("Photos"), systemImage: "photo.on.rectangle") }
                 .tag(Tab.photos)
             // For everyone (1.0.6, David): Places too, with Geotrac's tracks off.
             LocationsTab(model: model)
+                .environment(\.tabAgain, again[.locations, default: 0])
                 .tabItem { Label(Words.t("Locations"), systemImage: "point.topleft.down.to.point.bottomright.curvepath") }
                 .tag(Tab.locations)
             QueueTab(model: model)
+                .environment(\.tabAgain, again[.queue, default: 0])
                 .tabItem { Label(Words.t("Queue"), systemImage: "arrow.up.circle") }
                 .tag(Tab.queue)
             SettingsTab(model: model)
+                .environment(\.tabAgain, again[.settings, default: 0])
                 .tabItem { Label(Words.t("Settings"), systemImage: "gearshape") }
                 .tag(Tab.settings)
         }
@@ -410,5 +421,57 @@ struct KeyboardCloser: UIViewRepresentable {
 
         func gestureRecognizer(_ g: UIGestureRecognizer,
                                shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+    }
+}
+
+/// How many times the tab already shown was tapped again (1.0.12).
+private struct TabAgainKey: EnvironmentKey { static let defaultValue = 0 }
+
+extension EnvironmentValues {
+    var tabAgain: Int {
+        get { self[TabAgainKey.self] }
+        set { self[TabAgainKey.self] = newValue }
+    }
+}
+
+/// Back to the top of the page on screen, as Apple's tab bar does: the
+/// largest vertical scroll view in the window is scrolled up.
+@MainActor enum ScrollToTop {
+    static func now() {
+        let windows = UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }.flatMap(\.windows).filter(\.isKeyWindow)
+        var best: UIScrollView?
+        func look(_ view: UIView) {
+            if let scroll = view as? UIScrollView, !scroll.isHidden, scroll.window != nil,
+               scroll.contentSize.height > scroll.bounds.height,
+               scroll.bounds.width * scroll.bounds.height > (best.map { $0.bounds.width * $0.bounds.height } ?? 0) {
+                best = scroll
+            }
+            view.subviews.forEach(look)
+        }
+        windows.forEach(look)
+        guard let scroll = best else { return }
+        scroll.setContentOffset(CGPoint(x: scroll.contentOffset.x, y: -scroll.adjustedContentInset.top), animated: true)
+    }
+}
+
+/// The X that closes a panel, at the top left (1.0.12, the shared rule:
+/// always an X, never Cancel): Apple's own close button from iOS 26.
+struct CloseItem: ToolbarContent {
+    let close: () -> Void
+    var body: some ToolbarContent {
+        ToolbarItem(placement: .topBarLeading) { CloseButton(close: close) }
+    }
+}
+
+struct CloseButton: View {
+    let close: () -> Void
+    var body: some View {
+        if #available(iOS 26.0, *) {
+            Button(role: .close, action: close)
+        } else {
+            Button(action: close) { Image(systemName: "xmark") }
+                .accessibilityLabel(Words.t("Close"))
+        }
     }
 }

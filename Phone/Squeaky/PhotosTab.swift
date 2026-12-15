@@ -30,6 +30,7 @@ struct PhotosTab: View {
     @State private var locating = false
     @State private var locationRefused = false
     @State private var locationProblem: String?
+    @Environment(\.tabAgain) private var tabAgain
 
     var body: some View {
         NavigationStack {
@@ -212,6 +213,7 @@ struct PhotosTab: View {
             }
         }
         .sheet(isPresented: $showingFailed) { NotSaved(model: model) }
+        .onChange(of: tabAgain) { _, _ in ScrollToTop.now() }
         .sheet(item: $library.showing) { which in LibraryPhotosPage(model: model, library: library, showing: which) }
         .sheet(item: $viewing) { start in
             Viewer(model: model, pictures: pictures, framesNow: { days().flatMap(\.frames) }, current: start.id)
@@ -577,7 +579,7 @@ struct NotSaved: View {
             }
             .navigationTitle(Words.t("Unsaved photos"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(Words.t("Close")) { dismiss() } } }
+            .toolbar { CloseItem { dismiss() } }
         }
     }
 }

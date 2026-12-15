@@ -80,6 +80,7 @@ struct OffsetCodeScreen: View {
     }
 
     var body: some View {
+        NavigationStack {
         TimelineView(.animation(minimumInterval: 1.0 / 60)) { context in
             let now = context.date.addingTimeInterval(check?.correction ?? 0)
             GeometryReader { geo in
@@ -115,14 +116,15 @@ struct OffsetCodeScreen: View {
                         .font(.footnote)
                         .foregroundStyle(check == nil && checked ? .orange : .secondary)
                         .multilineTextAlignment(.center)
-                    Button(Words.t("Close")) { dismiss() }
-                        .buttonStyle(WideButton(.grey))
                 }
                 .padding(24)
                 .frame(width: geo.size.width, height: geo.size.height)
             }
         }
         .background(Color(.systemBackground))
+        // The X at the top left (1.0.12), in place of Close at the bottom.
+        .toolbar { CloseItem { dismiss() } }
+        }
         .task {
             check = await PhoneClock.check()
             checked = true

@@ -19,6 +19,8 @@ struct QueueTab: View {
         return (seconds, left > 0 ? seconds / Double(left) : nil)
     }
 
+    @Environment(\.tabAgain) private var tabAgain
+
     var body: some View {
         let entries = model.queueEntries
         let waiting = entries.filter { ($0.state == .waiting || $0.state == .sending) && !$0.held }.count
@@ -121,6 +123,7 @@ struct QueueTab: View {
                 await model.checkBuffer()
             }
         }
+        .onChange(of: tabAgain) { _, _ in ScrollToTop.now() }
     }
 }
 
