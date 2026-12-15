@@ -171,14 +171,12 @@ struct PhoneRoot: View {
             if busy, let refused = work?.refused { model.tell(refused) }
         }
         // Once on each phone: mobile data is the iPhone's to switch off (0.29.38).
-        .alert(Words.t("Mobile data"), isPresented: $remindMobileData) {
-            Button(Words.t("Open iPhone Settings")) {
-                UserDefaults.standard.set(true, forKey: Self.remindedKey)
-                if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
-            }
-            Button(Words.t("Close"), role: .cancel) { UserDefaults.standard.set(true, forKey: Self.remindedKey) }
-        } message: {
-            Text(Words.t("Squeaky sends photos to your server over mobile data when there is no WiFi. To stop it, turn off Mobile Data for Squeaky in the iPhone's Settings."))
+        .panel(Binding(get: { remindMobileData }, set: { on in
+            remindMobileData = on
+            if !on { UserDefaults.standard.set(true, forKey: Self.remindedKey) }
+        })) {
+            PanelQuestion(title: Words.t("Mobile data"), message: Words.t("Squeaky sends photos to your server over mobile data when there is no WiFi. To stop it, turn off Mobile Data for Squeaky in the iPhone's Settings."),
+                          choices: [PanelChoice(title: Words.t("Open iPhone Settings")) { openIPhoneSettings() }])
         }
         // Once after the install, on every phone (0.34.19, David).
         .alert(Words.t("Use Geotrac's tracks?"), isPresented: $askGeotracTracks) {

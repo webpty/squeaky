@@ -99,10 +99,9 @@ struct KeyPanel: View {
                         Button(role: .destructive) { confirmingRemove = true } label: { Image(systemName: "trash") }
                             .tint(.red)
                             .accessibilityLabel(Words.t("Remove"))
-                            .confirmationDialog(Words.t("Remove the key?"), isPresented: $confirmingRemove,
-                                                titleVisibility: .visible) {
-                                Button(Words.t("Remove"), role: .destructive) { remove() }
-                                Button(Words.t("Cancel"), role: .cancel) {}
+                            .panel($confirmingRemove) {
+                                PanelQuestion(title: Words.t("Remove the key?"),
+                                              choices: [PanelChoice(title: Words.t("Remove"), destroys: true) { remove() }])
                             }
                     }
                 }

@@ -210,8 +210,9 @@ shared rules are in `~/.claude/CLAUDE.md`.
   (`servercopy-<person id>.json`). Card reading never waits for them.
 - Settings, Server: address (https://bufr.cc) and key, "Sync list" with its
   count and last update. No direct access to the NAS.
-- Keys for each phone are in `~/Sites/keys` (`bufr-<person>-iphone.key`);
-  the track service's are kept by the tracks project.
+- Keys for each phone are in `~/Sites/keys`: `bufr-<person>-iphone.key`
+  for the server, `tracks-<person>-iphone.key` and `tracks-owner.key` for
+  the track service.
 - Network state: the red line at the top of every tab (`InternetState`,
   `NetHealth`): "No internet connection", or "The internet connection is
   unstable" after two failures within a minute.
@@ -231,6 +232,10 @@ shared rules are in `~/.claude/CLAUDE.md`.
 - Keys are edited in `KeyPanel` (address, key, Apple's Paste button, a bin
   that asks first); a key that works posts a notification when Notifications
   is on.
+- Confirmations and questions that would need Cancel are the centred panel
+  of David's other apps (`Panel`, 1.0.13): the X at the top left, the action
+  button red when it removes or deletes. Panels and sheets close with
+  Apple's X at the top left.
 - Buttons are `WideButton` (Apple's `.borderedProminent`, tinted) and
   `HalfButton` pairs; dark mode is grey (`Palette`); the background is the
   newest JPG of the last card, veiled (`Backdrop`).

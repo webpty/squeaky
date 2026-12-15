@@ -126,12 +126,12 @@ struct PlacesList: View {
         .contentMargins(.top, 4, for: .scrollContent)
         .scrollContentBackground(.hidden)
         // Asked first, as every remove (1.0.2, David: "confirm everywhere").
-        .alert(Words.t("Remove {0}?", removing.map(Self.title) ?? ""),
-               isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } })) {
-            Button(Words.t("Cancel"), role: .cancel) {}
-            Button(Words.t("Remove"), role: .destructive) {
-                if let spot = removing { model.removeSpot(spot.id) }
-            }
+        .panel(Binding(get: { removing != nil }, set: { if !$0 { removing = nil } })) {
+            let spot = removing
+            return PanelQuestion(title: Words.t("Remove {0}?", spot.map(Self.title) ?? ""),
+                                 choices: [PanelChoice(title: Words.t("Remove"), destroys: true) {
+                                     if let spot { model.removeSpot(spot.id) }
+                                 }])
         }
         .photosPicker(isPresented: $picking, selection: $picked, maxSelectionCount: 0,
                       matching: .any(of: [.images, .videos]), photoLibrary: .shared())
@@ -142,27 +142,22 @@ struct PlacesList: View {
             if !pickedIds.isEmpty { choosing = true }
         }
         // A centred choice, never an arrow popup (David, 30 November 2026).
-        .alert(Words.t("Add location"), isPresented: $choosing) {
-            Button(Words.t("Here, now")) {
-                Task { if let spot = await record() { await give(spot) } }
-            }
-            ForEach(model.spots.prefix(8)) { spot in
-                Button(Self.title(spot)) { Task { await give(spot) } }
-            }
-            Button(Words.t("Cancel"), role: .cancel) {}
+        .panel($choosing) {
+            PanelQuestion(title: Words.t("Add location"),
+                          choices: [PanelChoice(title: Words.t("Here, now")) {
+                              Task { if let spot = await record() { await give(spot) } }
+                          }] + model.spots.prefix(8).map { spot in
+                              PanelChoice(title: Self.title(spot)) { Task { await give(spot) } }
+                          })
         }
-        .alert(Words.t("Squeaky has no full access to Photos, so it can't add locations there."), isPresented: $photosRefused) {
-            Button(Words.t("Cancel"), role: .cancel) {}
-            Button(Words.t("Open Settings")) {
-                if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
-            }
+        .panel($photosRefused) {
+            PanelQuestion(title: Words.t("Squeaky has no full access to Photos, so it can't add locations there."),
+                          choices: [PanelChoice(title: Words.t("Open Settings")) { openIPhoneSettings() }])
         }
         // Access refused: the system keeps that setting, so the way there (David, 17 November 2026).
-        .alert(Words.t("Location access is off for Squeaky."), isPresented: $refused) {
-            Button(Words.t("Cancel"), role: .cancel) {}
-            Button(Words.t("Open Settings")) {
-                if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
-            }
+        .panel($refused) {
+            PanelQuestion(title: Words.t("Location access is off for Squeaky."),
+                          choices: [PanelChoice(title: Words.t("Open Settings")) { openIPhoneSettings() }])
         }
     }
 

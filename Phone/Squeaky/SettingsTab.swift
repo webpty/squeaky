@@ -71,25 +71,23 @@ struct SettingsTab: View {
                                 HStack(spacing: 12) {
                                     HalfButton(Words.t("Change")) { changing = card }
                                         // Opens from this button, not the top of the page (0.29.39).
-                                        .confirmationDialog(Words.t("Is this your card?"),
-                                                            isPresented: Binding(get: { changing?.id == card.id },
-                                                                                 set: { if !$0 { changing = nil } }),
-                                                            titleVisibility: .visible) {
-                                            Button(Words.t("Yes")) { if let me = model.macOwner { model.setOwner(of: card.id, to: me) } }
-                                            Button(Words.t("No")) { model.setOwner(of: card.id, to: PhoneFolders.othersId) }
-                                            Button(Words.t("Cancel"), role: .cancel) {}
+                                        .panel(Binding(get: { changing?.id == card.id },
+                                                       set: { if !$0 { changing = nil } })) {
+                                            PanelQuestion(title: Words.t("Is this your card?"), choices: [
+                                                PanelChoice(title: Words.t("Yes")) { if let me = model.macOwner { model.setOwner(of: card.id, to: me) } },
+                                                PanelChoice(title: Words.t("No")) { model.setOwner(of: card.id, to: PhoneFolders.othersId) },
+                                            ])
                                         }
                                     // Rename removed: the iPhone cannot rename a card (0.29.44, David).
                                     // Remove (0.34.18, David): for a folder opened as a card by mistake.
                                     // Asked first, from the button (1.0.2, David: "confirm everywhere").
                                     HalfButton(Words.t("Remove"), role: .destructive) { removingCard = card }
                                         .disabled(model.saving && model.source?.id == card.id)
-                                        .confirmationDialog(Words.t("Remove {0}?", card.name),
-                                                            isPresented: Binding(get: { removingCard?.id == card.id },
-                                                                                 set: { if !$0 { removingCard = nil } }),
-                                                            titleVisibility: .visible) {
-                                            Button(Words.t("Remove"), role: .destructive) { CardWatch.remove(card.id, model: model) }
-                                            Button(Words.t("Cancel"), role: .cancel) {}
+                                        .panel(Binding(get: { removingCard?.id == card.id },
+                                                       set: { if !$0 { removingCard = nil } })) {
+                                            PanelQuestion(title: Words.t("Remove {0}?", card.name), choices: [
+                                                PanelChoice(title: Words.t("Remove"), destroys: true) { CardWatch.remove(card.id, model: model) },
+                                            ])
                                         }
                                 }
                             }
@@ -177,11 +175,9 @@ struct SettingsTab: View {
             .toolbar { PageTitle(title: Words.t("Settings")) }
             .sheet(item: $editing) { kind in KeyPanel(model: model, kind: kind) }
             // Refused: the iPhone keeps that setting, so the way there.
-            .alert(Words.t("Notifications are off for Squeaky."), isPresented: $notificationsRefused) {
-                Button(Words.t("Cancel"), role: .cancel) {}
-                Button(Words.t("Open Settings")) {
-                    if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
-                }
+            .panel($notificationsRefused) {
+                PanelQuestion(title: Words.t("Notifications are off for Squeaky."),
+                              choices: [PanelChoice(title: Words.t("Open Settings")) { openIPhoneSettings() }])
             }
             .onAppear {
                 #if DEBUG

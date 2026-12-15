@@ -201,16 +201,16 @@ struct PhotosTab: View {
             guard !model.saving, model.source == nil else { return }
             await library.lookIfAllowed(model)
         }
-        .alert(Words.t("This doesn't appear to be a card"),
-               isPresented: Binding(get: { notACard != nil }, set: { if !$0 { notACard = nil } })) {
-            Button(Words.t("Cancel"), role: .cancel) {}
-            Button(Words.t("This is a card")) {
-                guard let url = notACard else { return }
+        .panel(Binding(get: { notACard != nil }, set: { if !$0 { notACard = nil } })) {
+            let url = notACard
+            return PanelQuestion(title: Words.t("This doesn't appear to be a card"),
+                                 choices: [PanelChoice(title: Words.t("This is a card")) {
+                guard let url else { return }
                 let source = Self.source(url)
                 CardWatch.markAsCard(source.id)
                 CardWatch.remember(url, id: source.id)
                 model.choose(source)
-            }
+            }])
         }
         .sheet(isPresented: $showingFailed) { NotSaved(model: model) }
         .onChange(of: tabAgain) { _, _ in ScrollToTop.now() }
@@ -224,18 +224,17 @@ struct PhotosTab: View {
             WhoseCard(model: model)
         }
         // A centred choice, never an arrow popup (David, 30 November 2026).
-        .alert(Words.t("Add location"), isPresented: $choosingSpot) {
-            Button(Words.t("Here, now")) { Task { await giveHere() } }
-            ForEach(model.spots.prefix(8)) { spot in
-                Button(PlacesList.title(spot)) { model.giveSpot(spot, to: selected) }
-            }
-            Button(Words.t("Cancel"), role: .cancel) {}
+        .panel($choosingSpot) {
+            let chosen = selected
+            return PanelQuestion(title: Words.t("Add location"),
+                                 choices: [PanelChoice(title: Words.t("Here, now")) { Task { await giveHere() } }]
+                                    + model.spots.prefix(8).map { spot in
+                                        PanelChoice(title: PlacesList.title(spot)) { model.giveSpot(spot, to: chosen) }
+                                    })
         }
-        .alert(Words.t("Location access is off for Squeaky."), isPresented: $locationRefused) {
-            Button(Words.t("Cancel"), role: .cancel) {}
-            Button(Words.t("Open Settings")) {
-                if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
-            }
+        .panel($locationRefused) {
+            PanelQuestion(title: Words.t("Location access is off for Squeaky."),
+                          choices: [PanelChoice(title: Words.t("Open Settings")) { openIPhoneSettings() }])
         }
     }
 
@@ -665,9 +664,9 @@ struct Viewer: View {
         // Lighter than the page, so the panel stands apart from it (0.34.4, David).
         .background(Palette.panel)
         .presentationDetents([.height(Viewer.height(tall: false)), .height(Viewer.height(tall: true))], selection: $detent)
-        .alert(Words.t("Are you sure?"), isPresented: $asking) {
-            Button(Words.t("Cancel"), role: .cancel) {}
-            Button(Words.t("Delete"), role: .destructive) { delete(frames: frames) }
+        .panel($asking) {
+            PanelQuestion(title: Words.t("Are you sure?"),
+                          choices: [PanelChoice(title: Words.t("Delete"), destroys: true) { delete(frames: frames) }])
         }
         .alert(problem ?? "", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
             Button(Words.t("Close"), role: .cancel) {}
