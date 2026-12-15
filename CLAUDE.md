@@ -1206,8 +1206,8 @@ Said 26 Oct 2026: in changes made across all projects, only Squeaky's notes are 
   through v1.
 - In the app, "Buffer server" is called "Server" everywhere.
 - The Tracks page became Locations, same icon, shown to everyone. With
-  Geotrac's tracks on it has two parts at the top, Tracks and Places, on a
-  flat switch (no glass); with them off, Places alone.
+  Geotrac's tracks on it has two parts at the top, Tracks and Places
+  (Apple's segmented control since 1.0.9); with them off, Places alone.
 - Places: "Record this place" saves the phone's location as a dot with its
   time, named by OpenStreetMap, kept on the phone only (`spots.json` beside
   the people list), removed with a confirmation. Location access is asked
@@ -1254,3 +1254,10 @@ Said 26 Oct 2026: in changes made across all projects, only Squeaky's notes are 
 - The panel of photos about to get a location from the tracks is held by
   `LibraryLocations.showing` and shown by the Photos page: held by the
   button's section, it closed when the section was redrawn after a save.
+
+## 1.0.9: Apple's glass back (David, 15 December 2026)
+
+- Apple's own Liquid Glass stays wherever Apple puts it. The Tracks and
+  Places switch on Locations is Apple's segmented control again (it was a
+  flat capsule under the old no-glass rule). Nothing else in Squeaky was a
+  flat copy: its buttons were always Apple's own.

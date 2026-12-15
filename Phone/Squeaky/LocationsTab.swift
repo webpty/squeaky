@@ -43,32 +43,18 @@ struct LocationsTab: View {
     }
 }
 
-/// Tracks or Places, on a flat background: no glass (David, 30 November 2026).
+/// Tracks or Places: Apple's own segmented control (1.0.9, David, 15
+/// December 2026: Apple's glass wherever Apple puts it).
 private struct PartSwitch: View {
     @Binding var part: LocationsTab.Part
 
     var body: some View {
-        HStack(spacing: 4) {
-            choice(Words.t("Tracks"), .tracks)
-            choice(Words.t("Places"), .places)
+        Picker(Words.t("Locations"), selection: $part) {
+            Text(Words.t("Tracks")).tag(LocationsTab.Part.tracks)
+            Text(Words.t("Places")).tag(LocationsTab.Part.places)
         }
-        .padding(3)
-        .background(Palette.panel, in: Capsule())
-    }
-
-    private func choice(_ title: String, _ value: LocationsTab.Part) -> some View {
-        Button { part = value } label: {
-            Text(title)
-                .font(.subheadline.weight(.semibold))
-                .lineLimit(1)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 7)
-                .foregroundStyle(part == value ? Color.primary : Color.secondary)
-                .background(part == value ? Palette.card : Color.clear, in: Capsule())
-                .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(part == value ? .isSelected : [])
+        .pickerStyle(.segmented)
+        .labelsHidden()
     }
 }
 
