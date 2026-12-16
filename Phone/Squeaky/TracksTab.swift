@@ -245,11 +245,19 @@ struct TrackLargeMap: View {
         }
         .clipShape(RoundedRectangle(cornerRadius: 8))
         .task(id: "\(box.size.width)x\(box.size.height)-\(scheme == .dark)") {
+            // A run cut short by a newer one (the page still settling its size, or
+            // a change of light or dark) leaves the wheel to that newer run, so
+            // "Making the map" stays until the map is drawn (1.0.16).
             making = true
-            defer { making = false }
-            guard let loaded = await model.points(track.id) else { return }
+            guard let loaded = await model.points(track.id) else {
+                if !Task.isCancelled { making = false }
+                return
+            }
             if points.isEmpty { points = TrackPicture.flatten(loaded) }
-            map = await model.thumbnails.large(track, points: loaded, dark: scheme == .dark, size: box.size)
+            let made = await model.thumbnails.large(track, points: loaded, dark: scheme == .dark, size: box.size)
+            guard !Task.isCancelled else { return }
+            map = made
+            making = false
         }
     }
     }
