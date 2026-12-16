@@ -88,7 +88,8 @@ struct CentredPanel: View {
             .padding(.horizontal, 26)
             .padding(.vertical, 32)
             .frame(maxWidth: 360)
-            .background(Palette.card, in: RoundedRectangle(cornerRadius: 32, style: .continuous))
+            // Apple's glass (2.0.0, David: centred panels are glass in every app).
+            .glass(in: RoundedRectangle(cornerRadius: 32, style: .continuous))
             .overlay(alignment: .topLeading) {
                 Button { close(nil) } label: {
                     Image(systemName: "xmark").font(.system(size: 19, weight: .medium)).frame(width: 44, height: 44).glassCircle()
@@ -117,13 +118,11 @@ struct CentredPanel: View {
             Text(choice.title)
                 .font(.body.weight(.semibold))
                 .lineLimit(1)
-                .foregroundStyle(first || choice.destroys ? Color.white : Color.primary)
-                .padding(.horizontal, 12)
-                .frame(maxWidth: .infinity, minHeight: 48)
-                .background(choice.destroys ? Color.red : first ? Color.heroBlue : Color.primary.opacity(0.14), in: Capsule())
-                .contentShape(Capsule())
+                .frame(maxWidth: .infinity)
         }
-        .buttonStyle(.plain)
+        // Apple's glass (2.0.0): red to remove, blue for the first, clear for the rest.
+        .glassButton(choice.destroys ? Color.red : first ? Color.heroBlue : nil)
+        .controlSize(.large)
     }
 }
 

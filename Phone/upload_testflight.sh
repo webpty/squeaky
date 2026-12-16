@@ -1,14 +1,17 @@
 #!/bin/zsh
 # Builds Squeaky for App Store Connect and uploads it for TestFlight (0.34.22).
 # The version comes from Sources/SqueakyCore/Version.swift; the build number is
-# the number of commits, so it rises with every upload. Signing and the upload
+# a plain count of uploads (2.0.0): CURRENT_PROJECT_VERSION in the Xcode
+# project, raised by one here on every upload. Signing and the upload
 # go through the Apple ID signed in to Xcode: no key or token.
 #   Phone/upload_testflight.sh          archive and upload
 #   ARCHIVE_ONLY=1 Phone/upload_testflight.sh   archive only
 set -e
 cd "${0:A:h}/.."
 version=$(sed -nE 's/.*appVersion = "([^"]+)".*/\1/p' Sources/SqueakyCore/Version.swift)
-build=$(git rev-list --count HEAD)
+project=Phone/Squeaky.xcodeproj/project.pbxproj
+build=$(( $(sed -n 's/.*CURRENT_PROJECT_VERSION = \([0-9]*\);/\1/p' $project | head -1) + 1 ))
+sed -i '' "s/CURRENT_PROJECT_VERSION = [0-9]*;/CURRENT_PROJECT_VERSION = $build;/" $project
 archive="build/testflight/Squeaky-$version-$build.xcarchive"
 echo "Squeaky $version, build $build"
 xcodebuild -project Phone/Squeaky.xcodeproj -scheme SqueakyPhone -configuration Release \

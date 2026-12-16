@@ -68,7 +68,7 @@ struct QueueTab: View {
                         Text(failed.count.formatted()).foregroundStyle(.secondary)
                         if !failed.isEmpty {
                             Button { model.retryFailed() } label: { Image(systemName: "arrow.clockwise") }
-                                .buttonStyle(.bordered)
+                                .glassButton()
                                 .buttonBorderShape(.circle)
                                 .accessibilityLabel(Words.t("Retry failed uploads"))
                         }

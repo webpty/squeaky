@@ -44,7 +44,7 @@ shared rules are in `~/.claude/CLAUDE.md`.
   "Squeaky Photos" ("Squeaky" is another developer's); the name under the
   icon stays Squeaky. The icon is David's cat (`Resources/AppIcon.png`).
 - Released through TestFlight: `Phone/upload_testflight.sh` archives and
-  uploads through Xcode's own sign-in; the build number is the commit count;
+  uploads through Xcode's own sign-in; the build number is a plain count of uploads (`CURRENT_PROJECT_VERSION` in the Xcode project, raised by one per upload; 247 was 1.0.16);
   `ITSAppUsesNonExemptEncryption` is false.
 - `Phone/Squeaky/PrivacyInfo.xcprivacy`: settings (CA92.1), file dates
   (3B52.1, C617.1); no tracking, nothing collected. Add a reason whenever new

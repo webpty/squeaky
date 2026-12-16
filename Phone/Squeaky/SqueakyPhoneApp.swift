@@ -287,8 +287,8 @@ enum Palette {
     static let greyButton = dynamic(dark: 0.36, light: .systemGray)
 }
 
-/// Apple's own filled button, full width, in its colour (0.34.5, David: "apple
-/// shape, not invented"); clearly active, dimmed by the iPhone when it is not.
+/// Apple's own button, full width (0.34.5, David: "apple shape, not
+/// invented"): Apple's glass since 2.0.0, tinted in its colour, clear for grey.
 struct WideButton: PrimitiveButtonStyle {
     enum Kind { case blue, purple, teal, orange, grey, red }
     let kind: Kind
@@ -301,9 +301,8 @@ struct WideButton: PrimitiveButtonStyle {
                 .minimumScaleFactor(0.8)
                 .frame(maxWidth: .infinity)
         }
-        .buttonStyle(.borderedProminent)
+        .glassButton(kind == .grey ? nil : Self.colour(kind))
         .controlSize(.large)
-        .tint(Self.colour(kind))
     }
 
     static func colour(_ kind: Kind) -> Color {

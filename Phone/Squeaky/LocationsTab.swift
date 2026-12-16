@@ -83,8 +83,7 @@ struct PlacesList: View {
                 Button { Task { await record() } } label: {
                     Text(Words.t("Record this place")).lineLimit(1).frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(.heroBlue)
+                .glassButton(.heroBlue)
                 .disabled(finding)
                 .buttonRow()
                 if finding { StatusRow(text: Words.t("Finding where you are"), busy: true) }

@@ -87,7 +87,7 @@ public struct NoticeLines: View {
                     } label: {
                         Image(systemName: "xmark")
                     }
-                    .buttonStyle(.bordered)
+                    .glassButton()
                     .accessibilityLabel(Words.t("Close"))
                 }
                 .padding(.vertical, 8)
@@ -103,7 +103,7 @@ public struct NoticeLines: View {
                     Button(Words.t("OK")) {
                         model.trackNotices.removeAll { $0 == line }
                     }
-                    .buttonStyle(.bordered)
+                    .glassButton()
                 }
                 .padding(.vertical, 8)
                 .padding(.horizontal, 16)
@@ -114,6 +114,19 @@ public struct NoticeLines: View {
 }
 
 public extension View {
+    /// Apple's glass button (2.0.0, David: "lets reglass everything"): prominent
+    /// and tinted for a coloured button, clear glass with the text in the
+    /// label colour for the rest.
+    @ViewBuilder func glassButton(_ tint: Color? = nil) -> some View {
+        if #available(iOS 26, *) {
+            if let tint { buttonStyle(.glassProminent).tint(tint) }
+            else { buttonStyle(.glass).foregroundStyle(.primary) }
+        } else {
+            if let tint { buttonStyle(.borderedProminent).tint(tint) }
+            else { buttonStyle(.bordered).foregroundStyle(.primary) }
+        }
+    }
+
     /// Apple's Liquid Glass in a shape (1.0.15, David: "lets reglass
     /// everything"); its material before iOS 26.
     @ViewBuilder func glass<S: Shape>(in shape: S) -> some View {

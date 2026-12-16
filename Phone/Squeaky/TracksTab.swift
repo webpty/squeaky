@@ -53,8 +53,7 @@ struct TracksList: View {
                                 Text(Self.line(track)).font(.caption).foregroundStyle(.secondary)
                                 Button(Words.t("Recheck")) { Task { await model.recheckPhotos(for: track) } }
                                     .font(.caption)
-                                    .buttonStyle(.borderedProminent)
-                                    .tint(Palette.greyButton)
+                                    .glassButton()
                                     .disabled(model.tracksBusy || model.saving || model.placingLater)
                             }
                             .lineLimit(1)

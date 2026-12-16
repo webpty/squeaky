@@ -214,7 +214,7 @@ struct CameraLine: View {
                 Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).imageScale(.small)
             } else {
                 Button(Words.t("Set"), action: set)
-                    .buttonStyle(.borderedProminent).tint(.heroBlue)
+                    .glassButton(.heroBlue)
                     .controlSize(.small).lineLimit(1)
             }
         }

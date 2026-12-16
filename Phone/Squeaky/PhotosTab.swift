@@ -42,9 +42,12 @@ struct PhotosTab: View {
                     StatusRow(text: model.photosLine, busy: model.photosBusy || model.saving || model.movingOutOfFiles)
                     // Who the SD card belongs to: said, not changed here (0.29.19); changed in Settings.
                     if let id = model.importPerson, model.book.person(id) != nil {
-                        LabeledContent(Words.t("Card belongs to"),
-                                       value: id != PhoneFolders.othersId ? Words.t("you")
-                                        : model.source.flatMap { model.cardOwnerName($0.id) } ?? Words.t("someone else"))
+                        // Cut to fit its row (2.0.0, screen convention 31).
+                        LabeledContent(Words.t("Card belongs to")) {
+                            Text(id != PhoneFolders.othersId ? Words.t("you")
+                                 : model.source.flatMap { model.cardOwnerName($0.id) } ?? Words.t("someone else"))
+                                .lineLimit(1)
+                        }
                     }
                     if !model.rows.isEmpty {
                         LabeledContent(Words.t("Photos"), value: counts)
@@ -651,10 +654,9 @@ struct Viewer: View {
                     Button { asking = true } label: {
                         Image(systemName: "trash").font(.system(size: 20)).frame(width: 30, height: 30)
                     }
-                    .buttonStyle(.borderedProminent)
+                    .glassButton(.red)
                     .buttonBorderShape(.circle)
                     .controlSize(.large)
-                    .tint(.red)
                     .accessibilityLabel(Words.t("Delete"))
                     .disabled(model.saving || model.photosBusy)
                 }
